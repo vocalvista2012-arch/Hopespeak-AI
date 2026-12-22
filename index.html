@@ -160,6 +160,12 @@ footer{border-top:1px solid var(--ln);background:var(--bg2);padding:70px 6vw 30p
 <script
   defer
   crossorigin="anonymous"
+  src="https://main-slug-1411.clerk.accounts.dev/npm/@clerk/ui@1/dist/ui.browser.js"
+  type="text/javascript">
+</script>
+<script
+  defer
+  crossorigin="anonymous"
   data-clerk-publishable-key="pk_test_bWFpbi1zbHVnLTE0MTEuY2xlcmsuYWNjb3VudHMuZGV2JA"
   src="https://main-slug-1411.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js"
   type="text/javascript">
@@ -336,7 +342,7 @@ $$('[data-gen]').forEach(b=>b.addEventListener('click',()=>showOv($('#genOv'))))
 let clerkLoadPromise;
 async function getClerk(){
   if(!window.Clerk)throw new Error('Clerk did not load. Check the Clerk script and allowed domain.');
-  if(!clerkLoadPromise)clerkLoadPromise=window.Clerk.load();
+  if(!clerkLoadPromise)clerkLoadPromise=window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});
   await clerkLoadPromise;
   return window.Clerk;
 }
@@ -350,7 +356,7 @@ async function openClerkAuth(mode){
     alert('BETA AI sign-in is temporarily unavailable. Please refresh and try again.');
   }
 }
-$('[data-auth]').forEach(b=>b.addEventListener('click',()=>openClerkAuth(b.dataset.auth)));
+$$('[data-auth]').forEach(b=>b.addEventListener('click',()=>openClerkAuth(b.dataset.auth)));
 /* Generator: collects the request; real generation requires BETA_API_URL */
 let gT=[];
 async function generate(payload){
