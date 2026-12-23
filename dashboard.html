@@ -205,6 +205,12 @@ dialog p{margin-bottom:16px;color:var(--mu)}
 .hs-table th,.hs-table td{padding:1.1cqw;text-align:left;border:.12cqw solid color-mix(in srgb,var(--sa) 45%,transparent);overflow-wrap:anywhere}
 .hs-table th{background:color-mix(in srgb,var(--sa) 28%,transparent);color:var(--st)}
 .hs-table tr:nth-child(even){background:color-mix(in srgb,var(--sa) 9%,transparent)}
+
+/* Prompt enhancer */
+.hs-enhance-compose{flex-wrap:wrap;align-items:flex-end}
+.hs-enhance-compose textarea{flex:1 1 100%;width:100%;min-height:90px}
+.hs-enhance-btn{margin-left:auto;color:var(--p3);border:1px solid var(--ln);gap:6px}
+.hs-enhance-btn:disabled{opacity:.55;cursor:wait}
 </style>
 
 <!-- Existing Clerk integration. The publishable key is designed to be public. -->
@@ -484,7 +490,7 @@ function chatComposer(initial = '') {
   const d = $('#dlg'); d.className = 'wide hs-chat-dialog';
   d.innerHTML = `<form id="hs-chat-form"><h2>HopeSpark AI</h2><p class="mu">Describe your presentation. We'll plan the slides first.</p>
     <div class="hs-chat-history" id="hs-chat-history" aria-live="polite"></div>
-    <div class="hs-chat-compose"><textarea name="prompt" required minlength="3" maxlength="4000" rows="3" placeholder="Ask HopeSpark to create a presentation…">${esc(initial)}</textarea><button class="btn pri" type="submit" aria-label="Send prompt">↑</button></div>
+    <div class="hs-chat-compose hs-enhance-compose"><textarea name="prompt" required minlength="3" maxlength="4000" rows="4" placeholder="Ask HopeSpark to create a presentation…">${esc(initial)}</textarea><button class="btn hs-enhance-btn" type="button" id="enhance-prompt" title="Enhance Prompt" aria-label="Enhance Prompt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/></svg><span>Enhance Prompt</span></button><button class="btn pri" type="submit" aria-label="Send prompt">↑</button></div><p id="enhance-status" class="mu" role="status" aria-live="polite" style="font-size:12px;min-height:1em"></p>
     <p class="mu" style="font-size:12px">Enter to send · Shift + Enter for a new line</p>
     <details style="margin-top:12px"><summary>Presentation settings</summary>
     <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select</option><option value="internet">Images from internet</option><option value="none">No images</option></select></label>
@@ -493,8 +499,39 @@ function chatComposer(initial = '') {
     <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS,S.settings.lang)}</select></label></details>
     <div class="dfoot"><button type="button" class="btn" id="chat-cancel">Cancel</button></div></form>`;
   const f = $('#hs-chat-form',d), input = $('textarea',f);
+  const enhance = $('#enhance-prompt',d), status = $('#enhance-status',d);
+  let enhanceAbort = null;
+  enhance.onclick = async () => {
+    const original = input.value.trim();
+    if (original.length < 3) { status.textContent = 'Write a topic first.'; input.focus(); return; }
+    enhance.disabled = true; input.readOnly = true;
+    const send = $('button[type=submit]',f); send.disabled = true;
+    status.textContent = 'Enhancing your prompt…';
+    enhanceAbort = new AbortController();
+    const timer = setTimeout(() => enhanceAbort.abort(), 90000);
+    try {
+      const token = await clerk.session.getToken();
+      const r = await fetch(new URL('enhance-prompt', HOPESPARK_API_URL), {
+        method:'POST', signal:enhanceAbort.signal,
+        headers:{'Content-Type':'application/json', Authorization:`Bearer ${token}`},
+        body:JSON.stringify({prompt:original})
+      });
+      const data = await r.json().catch(() => null);
+      if (!r.ok || !data?.enhancedPrompt) throw new Error(data?.error || 'Prompt enhancer is unavailable. Check the backend endpoint.');
+      if (typeof data.enhancedPrompt !== 'string' || !data.enhancedPrompt.trim()) throw new Error('No enhanced prompt returned.');
+      input.value = data.enhancedPrompt.trim().slice(0,4000);
+      status.textContent = 'Prompt enhanced. Review it before sending.';
+    } catch (e) {
+      if (!enhanceAbort.signal.aborted) status.textContent = e.message || 'Could not enhance prompt. Your original is unchanged.';
+      else status.textContent = 'Enhancement cancelled or timed out. Your original is unchanged.';
+    } finally {
+      clearTimeout(timer); enhance.disabled = false; input.readOnly = false; send.disabled = false;
+      enhanceAbort = null; if (d.open) input.focus();
+    }
+  };
+  d.addEventListener('close', () => { if (enhanceAbort) enhanceAbort.abort(); }, {once:true});
   $('#chat-cancel',d).onclick = () => d.close();
-  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();f.requestSubmit();}});
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!enhance.disabled)f.requestSubmit();}});
   let result=null;
   f.onsubmit=e=>{e.preventDefault();if(input.value.trim().length<3)return;result=new FormData(f);d.close();};
   return new Promise(resolve=>{d.onclose=()=>resolve(result);d.showModal();input.focus();});
