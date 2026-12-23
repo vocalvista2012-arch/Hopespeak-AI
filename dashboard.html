@@ -613,7 +613,7 @@ function chatComposer(initial = '') {
       if (!r.ok || !data?.enhancedPrompt) throw new Error(data?.error || 'Prompt enhancer is unavailable. Check the backend endpoint.');
       if (typeof data.enhancedPrompt !== 'string' || !data.enhancedPrompt.trim()) throw new Error('No enhanced prompt returned.');
       input.value = data.enhancedPrompt.trim().slice(0,4000);
-      status.textContent = 'Prompt enhanced. Review it before sending.';
+      status.textContent = data.mode === 'template' ? 'AI is busy. Basic template applied; spelling was not checked.' : 'Prompt enhanced. Review it before sending.';
     } catch (e) {
       if (!enhanceAbort.signal.aborted) status.textContent = e.message || 'Could not enhance prompt. Your original is unchanged.';
       else status.textContent = 'Enhancement cancelled or timed out. Your original is unchanged.';
