@@ -211,6 +211,14 @@ dialog p{margin-bottom:16px;color:var(--mu)}
 .hs-enhance-compose textarea{flex:1 1 100%;width:100%;min-height:90px}
 .hs-enhance-btn{margin-left:auto;color:var(--p3);border:1px solid var(--ln);gap:6px}
 .hs-enhance-btn:disabled{opacity:.55;cursor:wait}
+
+/* Home Generate opens the full AI composer. */
+.hs-chat-dialog .hs-chat-compose { flex-wrap:wrap; }
+.hs-chat-dialog .hs-chat-compose textarea { flex:1 1 100%; width:100%; }
+.hs-chat-dialog .hs-chat-compose .hs-voice-btn { flex:0 0 auto; }
+.hs-chat-dialog .hs-chat-compose .hs-enhance-btn { flex:0 1 auto; margin-left:auto; }
+.hs-chat-dialog .hs-chat-compose button[type="submit"] { flex:0 0 auto; }
+.hs-chat-dialog .hs-model-indicator { margin-top:12px; }
 </style>
 
 <!-- Existing Clerk integration. The publishable key is designed to be public. -->
@@ -522,7 +530,7 @@ async function callAI(payload) {
 // Chat-style prompt composer. The backend receives the same generation payload.
 function chatComposer(initial = '') {
   const d = $('#dlg'); d.className = 'wide hs-chat-dialog';
-  d.innerHTML = `<form id="hs-chat-form"><h2>HopeSpark AI</h2><p class="mu">Describe your presentation. We'll plan the slides first.</p>
+  d.innerHTML = `<form id="hs-chat-form"><h2>Create with HopeSpark AI</h2><p class="mu">Describe your presentation, use voice typing or enhance your prompt before generating.</p>
     <div class="hs-chat-history" id="hs-chat-history" aria-live="polite"></div>
     <div class="hs-chat-compose hs-enhance-compose"><textarea name="prompt" required minlength="3" maxlength="4000" rows="4" placeholder="Ask HopeSpark to create a presentation…">${esc(initial)}</textarea><button class="btn hs-enhance-btn" type="button" id="enhance-prompt" title="Enhance Prompt" aria-label="Enhance Prompt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/></svg><span>Enhance Prompt</span></button><button class="btn pri" type="submit" aria-label="Send prompt">↑</button></div><p id="enhance-status" class="mu" role="status" aria-live="polite" style="font-size:12px;min-height:1em"></p>
     <p class="mu" style="font-size:12px">Enter to send · Shift + Enter for a new line</p>
@@ -871,7 +879,7 @@ function render() {
   else if (r === 'settings') h = head('Settings') + `<div class="sets"><div class="box"><h2>Defaults</h2>${[['theme','Theme',THEME_OPTS],['tone','Writing tone',TONES],['lang','Language',LANGS],['motion','Motion',[['cinematic','Cinematic'],['soft','Soft'],['snappy','Snappy']]]].map(([k, t, l]) => `<label class="fld"><span>${t}</span><select class="in" data-set="${k}">${opts(l, S.settings[k])}</select></label>`).join('')}</div>
     <div class="box"><h2>Your data</h2><p>Saved only in this browser. Download a backup regularly.</p><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="import">Import</button></div>
     <div class="box"><h2>Account</h2><button class="btn" data-act="account">Manage account</button><button class="btn dan" data-act="signout">Log out</button></div></div>`;
-  else h = `<div class="hero"><h1>Welcome back, ${esc(user.firstName || 'creator')}</h1><p>What will you present today?</p><form class="quick" id="quick"><input aria-label="Presentation topic" placeholder="Type a topic"><button class="btn pri">Generate</button></form><div class="acts"><button class="btn" data-act="create">Blank presentation</button><button class="btn" data-act="import">Import file</button></div></div>
+  else h = `<div class="hero"><h1>Welcome back, ${esc(user.firstName || 'creator')}</h1><p>What will you present today?</p><form class="quick" id="quick"><input aria-label="Presentation topic" placeholder="Type a topic"><button class="btn pri" type="submit">Generate</button></form><div class="acts"><button class="btn" data-act="create">Blank presentation</button><button class="btn" data-act="import">Import file</button></div></div>
     <div class="vh"><div><h2>Recent</h2></div></div>${cards([...live].sort((a, b) => b.updated - a.updated).slice(0, 4))}<div class="vh"><h2>Templates</h2></div><div class="grid">${TEMPLATES.map((x, i) => `<article class="card"><button class="thumb" data-act="template" data-id="${i}">${slideHTML(normSlide(x.slides[0]), x.theme)}</button><div class="cb"><b>${esc(x.title)}</b></div></article>`).join('')}</div>`;
   $('#view').innerHTML = h;
 }
