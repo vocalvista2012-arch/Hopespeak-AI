@@ -391,7 +391,7 @@ function slideHTML(s, theme) {
   else if (s.layout === 'columns') inner = `<div class="si">${T}${sub}<div class="hs-cols" data-p="visual">${(s.columns||[]).map(c=>`<div class="hs-col"><b>${esc(c.heading)}</b><p>${esc(c.text)}</p></div>`).join('')}</div></div>`;
   else if (s.layout === 'table') {const tb=s.table||{headers:[],rows:[]}; inner=`<div class="si">${T}${sub}<table class="hs-table" data-p="visual"><thead><tr>${tb.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r=>`<tr>${tb.headers.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
   else inner = `<div class="si">${T}${sub}${ul}</div>`;
-  if (m && s.layout !== 'image') {
+  if (m && ['title','closing','bullets'].includes(s.layout)) {
     cls = 'withpic';
     inner = `<div class="si split"><div>${T}${sub}${ul}</div>${pic}</div>`;
   }
@@ -525,6 +525,7 @@ async function addImage(file) {
 
 async function commonsPicture(query, signal) {
   const clean = String(query).replace(/[^\p{L}\p{N}\s-]/gu,' ').trim().slice(0,150);
+  if (!clean) return null;
   const words = clean.split(/\s+/).filter(Boolean);
   const terms = [...new Set([clean, words.slice(0,3).join(' '), words.slice(0,2).join(' ')])].filter(Boolean);
   const decode = v => { try { return decodeURIComponent(v || ''); } catch { return v || ''; } };
@@ -534,7 +535,8 @@ async function commonsPicture(query, signal) {
       // The Worker downloads the image server-side, avoiding browser CORS failures.
       const url = new URL('image-search', HOPESPARK_API_URL);
       url.searchParams.set('q', term);
-      const r = await fetch(url, {signal});
+      const token = await clerk.session?.getToken();
+      const r = await fetch(url, {signal, headers:token ? {Authorization:'Bearer ' + token} : {}});
       if (!r.ok) throw new Error('Image search returned ' + r.status);
       const blob = await r.blob();
       if (!/^image\/(jpeg|png|webp|gif)(;|$)/i.test(blob.type)) throw new Error('Image endpoint did not return an image');
@@ -709,6 +711,8 @@ function renderEditor(d) {
     + (s.layout === 'image' ? sel('image','Picture',[['','None'],...S.media.map(m => [m.id, m.name])],s.image) + '<button class="btn sm" data-act="supload">Upload picture</button>' : '')
     + (s.layout === 'columns' ? area('columnsJson','Columns (JSON)',JSON.stringify(s.columns||[],null,2)) : '')
     + (s.layout === 'table' ? area('tableJson','Table (JSON)',JSON.stringify(s.table||{headers:[],rows:[]},null,2)) : '')
+    + (s.layout !== 'image' ? sel('image','Slide picture',[['','None'],...S.media.map(m => [m.id,m.name])],s.image) + '<button class="btn sm" data-act="supload">Upload picture</button>' : '')
+    + '<button class="btn sm" data-act="findimage">Find internet image</button>'
     + sel('font','Slide font',['Bricolage Grotesque','Poppins','Georgia','Arial','DM Sans','Verdana'],s.font||'Bricolage Grotesque')
     + sel('transition','Transition',['fade','slide','zoom','dissolve'],s.transition||'fade')
     + '<h3>Motion</h3>' + ['title','body','visual'].map(k => sel('anim.' + k, k[0].toUpperCase() + k.slice(1), Object.entries(ANIMS), s.anim[k])).join('') + '<button class="btn sm" data-act="auto">Auto-pick motion</button>' + area('notes','Speaker notes',s.notes);
@@ -760,6 +764,18 @@ async function act(a, id, el) {
   else if (a === 'purge') { if (await ask({title:'Delete forever?', ok:'Delete', danger:true})) { S.decks = S.decks.filter(x => x !== d); changed(); } }
   else if (a === 'newFolder') { const f = await ask({title:'New folder', body:field('Name','n')}); if (f) { S.folders.push({id:uid(), name:f.get('n')}); changed(); } }
   else if (a === 'delFolder') { if (await ask({title:'Delete folder?', body:'<p>Presentations inside are kept.</p>', ok:'Delete', danger:true})) { S.folders = S.folders.filter(f => f.id !== id); S.decks.forEach(x => x.folder === id && (x.folder = '')); changed(); } }
+  else if (a === 'findimage') {
+    const slide = current();
+    const f = await ask({title:'Find internet image', body:field('Image search words','q',slide.imageQuery || slide.title), ok:'Search'});
+    if (!f) return;
+    $('#busy').hidden = false;
+    try {
+      const m = await commonsPicture(String(f.get('q') || ''), undefined);
+      if (!m) throw new Error('No image found. Try different search words or upload a picture.');
+      slide.image = m.id; touch(own); render(); toast('Image added');
+    } catch(e) { toast(e.message || 'Image search failed.', {bad:true}); }
+    finally { $('#busy').hidden = true; }
+  }
   else if (a === 'upload') { await upload(true); render(); }
   else if (a === 'delMedia') { if (await ask({title:'Delete image?', ok:'Delete', danger:true})) { S.media = S.media.filter(m => m.id !== id); changed(); } }
   else if (a === 'layout') { S.settings.list = !S.settings.list; changed(); }
@@ -774,7 +790,7 @@ async function act(a, id, el) {
     else if (a === 'replay') return playMotion($('#ecanvas'), current());
     else {
       if (a === 'sadd') l.splice(++cur, 0, normSlide({title:'New slide'}));
-      else if (a === 'sdupe') l.splice(cur + 1, 0, {...structuredClone(l[cur++]), id:uid()});
+      else if (a === 'sdupe') { const copy = {...structuredClone(l[cur]), id:uid()}; l.splice(cur + 1, 0, copy); cur++; }
       else if (a === 'sup' || a === 'sdown') { const n = cur + (a === 'sup' ? -1 : 1); if (!l[n]) return; [l[cur], l[n]] = [l[n], l[cur]]; cur = n; }
       else if (a === 'sdel') { if (l.length === 1) return toast('A presentation needs one slide.'); const [gone] = l.splice(cur, 1), i = cur; toast('Slide deleted', {label:'Undo', action:() => { l.splice(i, 0, gone); touch(own); render(); }}); }
       else if (a === 'auto') current().anim = autoAnim(current());
