@@ -211,6 +211,12 @@ dialog p{margin-bottom:16px;color:var(--mu)}
 <script defer crossorigin="anonymous" src="https://main-slug-1411.clerk.accounts.dev/npm/@clerk/ui@1/dist/ui.browser.js"></script>
 <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_test_bWFpbi1zbHVnLTE0MTEuY2xlcmsuYWNjb3VudHMuZGV2JA" src="https://main-slug-1411.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+.hs-chat-dialog .hs-chat-compose{display:flex;align-items:flex-end;gap:10px;border:1px solid #62538f;border-radius:20px;padding:12px;margin:18px 0 6px;background:#101125}
+.hs-chat-compose textarea{flex:1;min-width:0;resize:vertical;background:transparent;border:0;outline:none;color:var(--tx);font:inherit;padding:6px}
+.hs-chat-compose button{border-radius:50%;width:42px;height:42px;font-size:22px;padding:0}
+.hs-chat-history:empty{display:none}
+</style>
 </head>
 <body>
 <div id="boot" role="status"><div>
@@ -466,40 +472,52 @@ async function callAI(payload) {
   genAbort = new AbortController(); const timer = setTimeout(() => genAbort.abort(new Error('The AI service took too long.')), 120000);
   try {
     const token = await clerk.session.getToken();
-    const r = await fetch(HOPESPARK_API_URL, {method:'POST', signal:genAbort.signal, headers:{'Content-Type':'application/json', Authorization:`Bearer ${token}`}, body:JSON.stringify(payload)});
+    const r = await fetch(HOPESPARK_API_URL, {method:'POST', signal:genAbort.signal, headers:{'Content-Type':'application/json', Authorization:`Bearer ${token}`}, body:JSON.stringify({...payload, instruction:'Understand the topic and create an accurate slide-by-slide outline with concise original slide titles and factual content. Do not copy the user prompt into slide text. Return the expected slides JSON.'})});
     const data = await r.json().catch(() => null);
     if (!r.ok) throw new Error(str(data?.error, 200) || `The AI service returned an error (${r.status}).`);
     if (!Array.isArray(data?.slides) || !data.slides.length) throw new Error('The AI service returned no slides.');
     return data;
   } finally { clearTimeout(timer); }
 }
+// Chat-style prompt composer. The backend receives the same generation payload.
+function chatComposer(initial = '') {
+  const d = $('#dlg'); d.className = 'wide hs-chat-dialog';
+  d.innerHTML = `<form id="hs-chat-form"><h2>HopeSpark AI</h2><p class="mu">Describe your presentation. We'll plan the slides first.</p>
+    <div class="hs-chat-history" id="hs-chat-history" aria-live="polite"></div>
+    <div class="hs-chat-compose"><textarea name="prompt" required minlength="3" maxlength="4000" rows="3" placeholder="Ask HopeSpark to create a presentation…">${esc(initial)}</textarea><button class="btn pri" type="submit" aria-label="Send prompt">↑</button></div>
+    <p class="mu" style="font-size:12px">Enter to send · Shift + Enter for a new line</p>
+    <details style="margin-top:12px"><summary>Presentation settings</summary>
+    <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select</option><option value="internet">Images from internet</option><option value="none">No images</option></select></label>
+    <fieldset class="ths"><legend>Theme</legend>${Object.entries(THEMES).map(([k,x])=>`<label><input type="radio" name="theme" value="${k}"${k===S.settings.theme?' checked':''}><span style="background:${x.css};color:#${x.tx}">${x.name}</span></label>`).join('')}</fieldset>
+    <div class="two"><label class="fld"><span>Slides</span><input class="in" name="slides" type="number" min="3" max="20" value="8" required></label><label class="fld"><span>Tone</span><select class="in" name="tone">${opts(TONES,S.settings.tone)}</select></label></div>
+    <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS,S.settings.lang)}</select></label></details>
+    <div class="dfoot"><button type="button" class="btn" id="chat-cancel">Cancel</button></div></form>`;
+  const f = $('#hs-chat-form',d), input = $('textarea',f);
+  $('#chat-cancel',d).onclick = () => d.close();
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();f.requestSubmit();}});
+  let result=null;
+  f.onsubmit=e=>{e.preventDefault();if(input.value.trim().length<3)return;result=new FormData(f);d.close();};
+  return new Promise(resolve=>{d.onclose=()=>resolve(result);d.showModal();input.focus();});
+}
 async function generate(prompt = '') {
-  const c = S.settings;
-  const f = await ask({title:'What would you like to present?', wide:true, ok:HOPESPARK_API_URL ? 'Generate presentation' : 'Build starter draft', body:`
-    ${HOPESPARK_API_URL ? '' : '<p class="note">The AI backend is not connected yet. This builds an editable English outline with prompts for you to fill in.</p>'}
-    <label class="fld"><span>Topic or prompt</span><textarea class="in" name="prompt" required minlength="3" maxlength="4000" placeholder="Example: How solar energy works, for Class 8 students">${esc(prompt)}</textarea></label>
-    <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select (internet for now)</option><option value="internet">Images from internet</option><option value="ai" disabled>AI-generated images (API required)</option><option value="none">No images</option></select></label>
-    <p class="mu" style="font-size:12px;margin-bottom:12px">Internet images use Wikimedia Commons. AI image generation is not connected yet.</p>
-    <fieldset class="ths"><legend>Theme</legend>${Object.entries(THEMES).map(([k, x]) => `<label><input type="radio" name="theme" value="${k}"${k === c.theme ? ' checked' : ''}><span style="background:${x.css};color:#${x.tx}">${x.name}</span></label>`).join('')}</fieldset>
-    <div class="two"><label class="fld"><span>Number of slides (3 to 20)</span><input class="in" type="number" name="slides" min="3" max="20" value="8" required></label>
-    <label class="fld"><span>Writing tone</span><select class="in" name="tone">${opts(TONES, c.tone)}</select></label></div>
-    <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS, c.lang)}</select></label>`});
+  const f = await chatComposer(prompt);
   if (!f) return;
   const p = {prompt:f.get('prompt').trim(), slides:Number(f.get('slides')), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
   let data;
-  if (HOPESPARK_API_URL) {
-    $('#busy').hidden = false;
-    try { data = {...await callAI(p), theme:p.theme}; }
-    catch (e) {
-      $('#busy').hidden = true; if (genAbort.signal.aborted && genAbort.signal.reason === 'user') return;
-      console.error(e); const yes = await ask({title:'Generation failed', body:`<p>${esc(e.message)}</p><p>You can build an editable English outline instead.</p>`, ok:'Build outline'}); if (!yes) return;
-    } finally { $('#busy').hidden = true; }
-  }
+  $('#busy').hidden = false;
+  try { data = {...await callAI(p), theme:p.theme}; }
+  catch (e) {
+    $('#busy').hidden = true;
+    if (genAbort?.signal.aborted && genAbort.signal.reason === 'user') return;
+    console.error(e);
+    await ask({title:'AI outline could not be generated',body:`<p>${esc(e.message)}</p><p>Check the AI backend and your sign-in, then try again. No placeholder text has been added to slides.</p>`,ok:'Close',cancel:'Cancel'});
+    return;
+  } finally { $('#busy').hidden = true; }
   if (data) {
     // Let the creator review the AI outline before downloading images.
     const outline = await ask({title:'Review your slide outline', wide:true,
       ok:'Generate slides', cancel:'Cancel',
-      body:`<p>Review the AI plan before adding images.</p><ol style="padding-left:24px;max-height:50vh;overflow:auto">${data.slides.map((s,i)=>`<li style="margin-bottom:12px"><b>${esc(str(s.title,240)||'Slide '+(i+1))}</b><br><small class="mu">${esc(str(s.imageQuery,180)||'No image search suggested')}</small></li>`).join('')}</ol>`});
+      body:`<p>Review the AI plan before creating slides. The prompt is a request, not slide text.</p><ol style="padding-left:24px;max-height:50vh;overflow:auto">${data.slides.map((s,i)=>`<li style="margin-bottom:12px"><b>${esc(str(s.title,240)||'Slide '+(i+1))}</b><br><small class="mu">${esc(str(s.imageQuery,180)||'No image search suggested')}</small></li>`).join('')}</ol>`});
     if (!outline) return;
     $('#busy').hidden = false;
     try {
@@ -515,7 +533,7 @@ async function generate(prompt = '') {
       if (p.imageMode !== 'none' && !found) toast('No images downloaded. You can search for an image in the slide editor.', {bad:true});
     } finally { $('#busy').hidden=true; }
   }
-  const d = addDeck(data || starterDraft(p)); go('edit/' + d.id);
+  const d = addDeck(data); go('edit/' + d.id);
 }
 
 /* ===== IMPORT, EXPORT, SHARE ===== */
