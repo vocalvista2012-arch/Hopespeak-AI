@@ -301,6 +301,34 @@ dialog p{margin-bottom:16px;color:var(--mu)}
  .hs-chat-dialog .hs-chat-compose.hs-enhance-compose {gap:6px;padding:8px;}
 }
 </style>
+<style id="hs-compact-home-v80">
+/* Compact, readable home composer; actions stay on their own row. */
+#home-composer .hs-chat-compose.hs-enhance-compose {
+  padding:10px 14px; gap:6px; border-radius:18px; margin:10px 0 4px;
+  grid-template-columns:repeat(3, 38px); justify-content:end;
+}
+#home-composer .hs-chat-compose textarea {
+  font-family:inherit; font-size:18px; line-height:1.45; font-weight:400;
+  min-height:48px; height:48px; max-height:150px; padding:8px 4px;
+  resize:vertical; color:var(--tx);
+}
+#home-composer .hs-chat-compose textarea::placeholder {font-size:18px; opacity:.8;}
+#home-composer .hs-chat-compose.hs-enhance-compose button {
+  height:38px; min-width:38px; width:38px;
+}
+#home-composer .hs-chat-compose.hs-enhance-compose button[type="submit"] {
+  width:auto; padding:0 12px; font-size:14px;
+}
+#home-composer #enhance-status:empty {display:none;}
+#home-composer .hs-model-indicator {margin-top:6px;}
+@media(max-width:420px){
+ #home-composer .hs-chat-compose.hs-enhance-compose {padding:8px;}
+ #home-composer .hs-chat-compose textarea, #home-composer .hs-chat-compose textarea::placeholder {font-size:16px;}
+}
+</style>
+<style id="hs-compact-actions-v80">
+#home-composer .hs-chat-compose.hs-enhance-compose {grid-template-columns:38px 38px max-content;}
+</style>
 </head>
 <body>
 <div id="boot" role="status"><div>
@@ -582,7 +610,7 @@ function chatComposer(initial = '', inline = null) {
     $('p.mu',f).hidden = true;
     $('#hs-chat-history',d).hidden = true;
     input.placeholder = 'Type a topic or describe your presentation…';
-    input.rows = 3;
+    input.rows = 1;
     $('button[type=submit]',f).textContent = 'Generate ↑';
   }
   const enhance = $('#enhance-prompt',d), status = $('#enhance-status',d);
