@@ -391,7 +391,7 @@ function slideHTML(s, theme) {
   else if (s.layout === 'columns') inner = `<div class="si">${T}${sub}<div class="hs-cols" data-p="visual">${(s.columns||[]).map(c=>`<div class="hs-col"><b>${esc(c.heading)}</b><p>${esc(c.text)}</p></div>`).join('')}</div></div>`;
   else if (s.layout === 'table') {const tb=s.table||{headers:[],rows:[]}; inner=`<div class="si">${T}${sub}<table class="hs-table" data-p="visual"><thead><tr>${tb.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r=>`<tr>${tb.headers.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
   else inner = `<div class="si">${T}${sub}${ul}</div>`;
-  if (m && ['title','closing','bullets'].includes(s.layout)) {
+  if (m && s.layout !== 'image') {
     cls = 'withpic';
     inner = `<div class="si split"><div>${T}${sub}${ul}</div>${pic}</div>`;
   }
@@ -479,7 +479,7 @@ async function generate(prompt = '') {
     ${HOPESPARK_API_URL ? '' : '<p class="note">The AI backend is not connected yet. This builds an editable English outline with prompts for you to fill in.</p>'}
     <label class="fld"><span>Topic or prompt</span><textarea class="in" name="prompt" required minlength="3" maxlength="4000" placeholder="Example: How solar energy works, for Class 8 students">${esc(prompt)}</textarea></label>
     <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select (internet for now)</option><option value="internet">Images from internet</option><option value="ai" disabled>AI-generated images (API required)</option><option value="none">No images</option></select></label>
-    <p class="mu" style="font-size:12px;margin-bottom:12px">Internet images are fetched through the HopeSpark image server. AI image generation is not connected yet.</p>
+    <p class="mu" style="font-size:12px;margin-bottom:12px">Internet images use Wikimedia Commons. AI image generation is not connected yet.</p>
     <fieldset class="ths"><legend>Theme</legend>${Object.entries(THEMES).map(([k, x]) => `<label><input type="radio" name="theme" value="${k}"${k === c.theme ? ' checked' : ''}><span style="background:${x.css};color:#${x.tx}">${x.name}</span></label>`).join('')}</fieldset>
     <div class="two"><label class="fld"><span>Number of slides (3 to 20)</span><input class="in" type="number" name="slides" min="3" max="20" value="8" required></label>
     <label class="fld"><span>Writing tone</span><select class="in" name="tone">${opts(TONES, c.tone)}</select></label></div>
@@ -496,18 +496,23 @@ async function generate(prompt = '') {
     } finally { $('#busy').hidden = true; }
   }
   if (data) {
-    // Download relevant, openly licensed Wikimedia Commons images when available.
+    // Let the creator review the AI outline before downloading images.
+    const outline = await ask({title:'Review your slide outline', wide:true,
+      ok:'Generate slides', cancel:'Cancel',
+      body:`<p>Review the AI plan before adding images.</p><ol style="padding-left:24px;max-height:50vh;overflow:auto">${data.slides.map((s,i)=>`<li style="margin-bottom:12px"><b>${esc(str(s.title,240)||'Slide '+(i+1))}</b><br><small class="mu">${esc(str(s.imageQuery,180)||'No image search suggested')}</small></li>`).join('')}</ol>`});
+    if (!outline) return;
     $('#busy').hidden = false;
     try {
       let found = 0;
       for (const slide of data.slides) {
+        if (genAbort?.signal.aborted) return;
         if (p.imageMode === 'none') continue;
-        const query = slide.imageQuery || (slide.layout === 'title' ? p.prompt : slide.title);
+        const query = slide.imageQuery || slide.title;
         if (!query || (p.imageMode === 'auto' && !slide.needsImage && !['image','title'].includes(slide.layout))) continue;
-        if (genAbort?.signal.aborted) break;
-        try { const m = await commonsPicture(query, genAbort?.signal); if(m) { slide.image=m.id; found++; } } catch(e) { console.warn('Image unavailable',e); }
+        try { const m = await commonsPicture(query, genAbort?.signal); if(m) { slide.image=m.id; found++; } }
+        catch(e) { if(genAbort?.signal.aborted) return; console.warn('Image unavailable',e); }
       }
-          if (p.imageMode === 'internet' && !found) toast('No images found. The image server may not be deployed or available. Check the Worker image-search endpoint.', {bad:true});
+      if (p.imageMode !== 'none' && !found) toast('No images downloaded. You can search for an image in the slide editor.', {bad:true});
     } finally { $('#busy').hidden=true; }
   }
   const d = addDeck(data || starterDraft(p)); go('edit/' + d.id);
@@ -525,30 +530,43 @@ async function addImage(file) {
 
 async function commonsPicture(query, signal) {
   const clean = String(query).replace(/[^\p{L}\p{N}\s-]/gu,' ').trim().slice(0,150);
-  if (!clean) return null;
   const words = clean.split(/\s+/).filter(Boolean);
   const terms = [...new Set([clean, words.slice(0,3).join(' '), words.slice(0,2).join(' ')])].filter(Boolean);
-  const decode = v => { try { return decodeURIComponent(v || ''); } catch { return v || ''; } };
+  async function loadPicture(url, name, source, license, credit) {
+    const r = await fetch(url, {signal, mode:'cors'});
+    if (!r.ok) throw new Error('Image download failed');
+    const blob = await r.blob();
+    if (!blob.type.startsWith('image/')) throw new Error('Not an image');
+    const m = await addImage(new File([blob], name || 'Slide image', {type:blob.type}));
+    m.source=source; m.license=license; m.credit=credit; save(); return m;
+  }
   for (const term of terms) {
     if (signal?.aborted) throw new Error('Cancelled');
     try {
-      // The Worker downloads the image server-side, avoiding browser CORS failures.
-      const url = new URL('image-search', HOPESPARK_API_URL);
-      url.searchParams.set('q', term);
-      const token = await clerk.session?.getToken();
-      const r = await fetch(url, {signal, headers:token ? {Authorization:'Bearer ' + token} : {}});
-      if (!r.ok) throw new Error('Image search returned ' + r.status);
-      const blob = await r.blob();
-      if (!/^image\/(jpeg|png|webp|gif)(;|$)/i.test(blob.type)) throw new Error('Image endpoint did not return an image');
-      const m = await addImage(new File([blob], term, {type:blob.type}));
-      m.source = decode(r.headers.get('X-Image-Source'));
-      m.license = r.headers.get('X-Image-License') || '';
-      m.credit = decode(r.headers.get('X-Image-Credit'));
-      save(); return m;
-    } catch (e) {
-      if (signal?.aborted) throw e;
-      console.warn('Worker image search failed:', term, e);
-    }
+      const url = new URL('https://commons.wikimedia.org/w/api.php');
+      url.search = new URLSearchParams({action:'query',generator:'search',gsrsearch:term+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'12',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'1000',format:'json',origin:'*'});
+      const r = await fetch(url,{signal}); if (!r.ok) throw new Error('Commons search failed');
+      const j = await r.json();
+      const pages = Object.values(j.query?.pages || {}).sort((a,b)=>(a.index||0)-(b.index||0));
+      for (const page of pages) {
+        const info = page.imageinfo?.[0]; if (!info?.thumburl) continue;
+        const license = info.extmetadata?.LicenseShortName?.value || '';
+        if (!/^(CC BY|CC0|Public domain|PD|Attribution)/i.test(license)) continue;
+        try { return await loadPicture(info.thumburl, page.title.replace(/^File:/,''), info.descriptionurl||info.url, license, (info.extmetadata?.Artist?.value||'').replace(/<[^>]*>/g,'').slice(0,200)); }
+        catch(e) { if (signal?.aborted) throw e; }
+      }
+    } catch(e) { if (signal?.aborted) throw e; console.warn('Commons search failed',e); }
+    try {
+      const url = new URL('https://api.openverse.org/v1/images/');
+      url.search = new URLSearchParams({q:term, page_size:'12', license:'cc0,pdm,by,by-sa'});
+      const r = await fetch(url,{signal}); if (!r.ok) throw new Error('Openverse search failed');
+      const j = await r.json();
+      for (const item of j.results || []) {
+        if (!item.thumbnail) continue;
+        try { return await loadPicture(item.thumbnail, item.title || 'Slide image', item.foreign_landing_url, item.license, item.creator || ''); }
+        catch(e) { if (signal?.aborted) throw e; }
+      }
+    } catch(e) { if (signal?.aborted) throw e; console.warn('Openverse search failed',e); }
   }
   return null;
 }
@@ -708,11 +726,10 @@ function renderEditor(d) {
   $('#insp').innerHTML = sel('layout','Layout',Object.entries(LAYOUTS),s.layout) + area('title','Title',s.title) + area('subtitle','Subtitle',s.subtitle) + area('bullets','Bullets, one per line',s.bullets.join('\n'))
     + (s.layout === 'stat' ? area('value','Key number',s.stat.value) + area('label','Number label',s.stat.label) : '')
     + (s.layout === 'chart' ? area('chart','Chart data, one "Label: value" per line',s.chart.map(c => `${c.label}: ${c.value}`).join('\n')) : '')
-    + (s.layout === 'image' ? sel('image','Picture',[['','None'],...S.media.map(m => [m.id, m.name])],s.image) + '<button class="btn sm" data-act="supload">Upload picture</button>' : '')
+    + sel('image','Picture',[['','None'],...S.media.map(m => [m.id, m.name])],s.image)
+    + '<div class="acts"><button class="btn sm" data-act="ssearch">Search internet images</button><button class="btn sm" data-act="supload">Upload picture</button></div>'
     + (s.layout === 'columns' ? area('columnsJson','Columns (JSON)',JSON.stringify(s.columns||[],null,2)) : '')
     + (s.layout === 'table' ? area('tableJson','Table (JSON)',JSON.stringify(s.table||{headers:[],rows:[]},null,2)) : '')
-    + (s.layout !== 'image' ? sel('image','Slide picture',[['','None'],...S.media.map(m => [m.id,m.name])],s.image) + '<button class="btn sm" data-act="supload">Upload picture</button>' : '')
-    + '<button class="btn sm" data-act="findimage">Find internet image</button>'
     + sel('font','Slide font',['Bricolage Grotesque','Poppins','Georgia','Arial','DM Sans','Verdana'],s.font||'Bricolage Grotesque')
     + sel('transition','Transition',['fade','slide','zoom','dissolve'],s.transition||'fade')
     + '<h3>Motion</h3>' + ['title','body','visual'].map(k => sel('anim.' + k, k[0].toUpperCase() + k.slice(1), Object.entries(ANIMS), s.anim[k])).join('') + '<button class="btn sm" data-act="auto">Auto-pick motion</button>' + area('notes','Speaker notes',s.notes);
@@ -764,18 +781,6 @@ async function act(a, id, el) {
   else if (a === 'purge') { if (await ask({title:'Delete forever?', ok:'Delete', danger:true})) { S.decks = S.decks.filter(x => x !== d); changed(); } }
   else if (a === 'newFolder') { const f = await ask({title:'New folder', body:field('Name','n')}); if (f) { S.folders.push({id:uid(), name:f.get('n')}); changed(); } }
   else if (a === 'delFolder') { if (await ask({title:'Delete folder?', body:'<p>Presentations inside are kept.</p>', ok:'Delete', danger:true})) { S.folders = S.folders.filter(f => f.id !== id); S.decks.forEach(x => x.folder === id && (x.folder = '')); changed(); } }
-  else if (a === 'findimage') {
-    const slide = current();
-    const f = await ask({title:'Find internet image', body:field('Image search words','q',slide.imageQuery || slide.title), ok:'Search'});
-    if (!f) return;
-    $('#busy').hidden = false;
-    try {
-      const m = await commonsPicture(String(f.get('q') || ''), undefined);
-      if (!m) throw new Error('No image found. Try different search words or upload a picture.');
-      slide.image = m.id; touch(own); render(); toast('Image added');
-    } catch(e) { toast(e.message || 'Image search failed.', {bad:true}); }
-    finally { $('#busy').hidden = true; }
-  }
   else if (a === 'upload') { await upload(true); render(); }
   else if (a === 'delMedia') { if (await ask({title:'Delete image?', ok:'Delete', danger:true})) { S.media = S.media.filter(m => m.id !== id); changed(); } }
   else if (a === 'layout') { S.settings.list = !S.settings.list; changed(); }
@@ -790,10 +795,23 @@ async function act(a, id, el) {
     else if (a === 'replay') return playMotion($('#ecanvas'), current());
     else {
       if (a === 'sadd') l.splice(++cur, 0, normSlide({title:'New slide'}));
-      else if (a === 'sdupe') { const copy = {...structuredClone(l[cur]), id:uid()}; l.splice(cur + 1, 0, copy); cur++; }
+      else if (a === 'sdupe') l.splice(cur + 1, 0, {...structuredClone(l[cur++]), id:uid()});
       else if (a === 'sup' || a === 'sdown') { const n = cur + (a === 'sup' ? -1 : 1); if (!l[n]) return; [l[cur], l[n]] = [l[n], l[cur]]; cur = n; }
       else if (a === 'sdel') { if (l.length === 1) return toast('A presentation needs one slide.'); const [gone] = l.splice(cur, 1), i = cur; toast('Slide deleted', {label:'Undo', action:() => { l.splice(i, 0, gone); touch(own); render(); }}); }
       else if (a === 'auto') current().anim = autoAnim(current());
+      else if (a === 'ssearch') {
+        const slide = current();
+        const f = await ask({title:'Search internet images', body:field('Image search','q',slide.imageQuery || slide.title),ok:'Search'});
+        if (!f) return;
+        $('#busy').hidden=false;
+        try {
+          const m = await commonsPicture(f.get('q'), undefined);
+          if (!m) { toast('No downloadable image found. Try a shorter search.',{bad:true}); return; }
+          slide.image=m.id; slide.imageQuery=f.get('q'); touch(own); toast('Image added');
+        } catch(e) { toast('Image search failed. Check your connection.',{bad:true}); }
+        finally { $('#busy').hidden=true; render(); }
+        return;
+      }
       else if (a === 'supload') { const [m] = await upload(); if (!m) return; current().image = m.id; }
       touch(own);
     }
