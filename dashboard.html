@@ -329,6 +329,35 @@ dialog p{margin-bottom:16px;color:var(--mu)}
 <style id="hs-compact-actions-v80">
 #home-composer .hs-chat-compose.hs-enhance-compose {grid-template-columns:38px 38px max-content;}
 </style>
+<style id="hs-home-compact-v81">
+/* One compact composer row on the home dashboard. */
+#home-composer .hs-chat-compose.hs-enhance-compose {
+ display:flex !important; flex-flow:row nowrap !important; align-items:center !important;
+ justify-content:flex-start !important; gap:8px !important; padding:6px 10px !important;
+ min-height:0 !important; height:auto !important; margin:8px 0 4px !important;
+}
+#home-composer .hs-chat-compose.hs-enhance-compose textarea {
+ flex:1 1 0% !important; width:0 !important; min-width:0 !important;
+ height:40px !important; min-height:40px !important; max-height:40px !important;
+ padding:7px 4px !important; font-size:20px !important; line-height:26px !important;
+ resize:none !important; overflow-y:auto; box-sizing:border-box;
+}
+#home-composer .hs-chat-compose textarea::placeholder {font-size:20px !important; opacity:.85;}
+#home-composer .hs-chat-compose.hs-enhance-compose button {
+ flex:0 0 38px !important; width:38px !important; min-width:38px !important;
+ height:38px !important; margin:0 !important; padding:0 !important;
+}
+#home-composer .hs-chat-compose.hs-enhance-compose button[type="submit"] {
+ flex:0 0 auto !important; width:auto !important; padding:0 12px !important;
+ font-size:15px !important; border-radius:20px !important;
+}
+@media(max-width:520px){
+ #home-composer .hs-chat-compose.hs-enhance-compose {gap:4px !important;padding:5px 6px !important;}
+ #home-composer .hs-chat-compose textarea, #home-composer .hs-chat-compose textarea::placeholder {font-size:16px !important;}
+ #home-composer .hs-chat-compose.hs-enhance-compose button {flex-basis:30px !important;min-width:30px !important;width:30px !important;height:34px !important;}
+ #home-composer .hs-chat-compose.hs-enhance-compose button[type="submit"] {flex-basis:auto !important;padding:0 7px !important;}
+}
+</style>
 </head>
 <body>
 <div id="boot" role="status"><div>
