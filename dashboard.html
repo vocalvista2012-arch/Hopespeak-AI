@@ -391,6 +391,10 @@ function slideHTML(s, theme) {
   else if (s.layout === 'columns') inner = `<div class="si">${T}${sub}<div class="hs-cols" data-p="visual">${(s.columns||[]).map(c=>`<div class="hs-col"><b>${esc(c.heading)}</b><p>${esc(c.text)}</p></div>`).join('')}</div></div>`;
   else if (s.layout === 'table') {const tb=s.table||{headers:[],rows:[]}; inner=`<div class="si">${T}${sub}<table class="hs-table" data-p="visual"><thead><tr>${tb.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r=>`<tr>${tb.headers.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
   else inner = `<div class="si">${T}${sub}${ul}</div>`;
+  if (m && s.layout !== 'image') {
+    cls = 'withpic';
+    inner = `<div class="si split"><div>${T}${sub}${ul}</div>${pic}</div>`;
+  }
   const dense = s.title.length + s.subtitle.length + s.bullets.join('').length > 430 || s.bullets.length > 6;
   return `<div class="sv ${cls}${dense ? ' dense' : ''}" style="--sb:${t.css};--st:#${t.tx};--sa:#${t.ac};--sm:#${t.mu};--hsfont:${['Poppins','Georgia','Arial','DM Sans','Bricolage Grotesque','Verdana'].includes(s.font)?s.font:'Bricolage Grotesque'}">${inner}</div>`;
 }
@@ -474,12 +478,14 @@ async function generate(prompt = '') {
   const f = await ask({title:'What would you like to present?', wide:true, ok:HOPESPARK_API_URL ? 'Generate presentation' : 'Build starter draft', body:`
     ${HOPESPARK_API_URL ? '' : '<p class="note">The AI backend is not connected yet. This builds an editable English outline with prompts for you to fill in.</p>'}
     <label class="fld"><span>Topic or prompt</span><textarea class="in" name="prompt" required minlength="3" maxlength="4000" placeholder="Example: How solar energy works, for Class 8 students">${esc(prompt)}</textarea></label>
+    <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select (internet for now)</option><option value="internet">Images from internet</option><option value="ai" disabled>AI-generated images (API required)</option><option value="none">No images</option></select></label>
+    <p class="mu" style="font-size:12px;margin-bottom:12px">Internet images use Wikimedia Commons. AI image generation is not connected yet.</p>
     <fieldset class="ths"><legend>Theme</legend>${Object.entries(THEMES).map(([k, x]) => `<label><input type="radio" name="theme" value="${k}"${k === c.theme ? ' checked' : ''}><span style="background:${x.css};color:#${x.tx}">${x.name}</span></label>`).join('')}</fieldset>
     <div class="two"><label class="fld"><span>Number of slides (3 to 20)</span><input class="in" type="number" name="slides" min="3" max="20" value="8" required></label>
     <label class="fld"><span>Writing tone</span><select class="in" name="tone">${opts(TONES, c.tone)}</select></label></div>
     <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS, c.lang)}</select></label>`});
   if (!f) return;
-  const p = {prompt:f.get('prompt').trim(), slides:Number(f.get('slides')), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language')};
+  const p = {prompt:f.get('prompt').trim(), slides:Number(f.get('slides')), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
   let data;
   if (HOPESPARK_API_URL) {
     $('#busy').hidden = false;
@@ -494,7 +500,7 @@ async function generate(prompt = '') {
     $('#busy').hidden = false;
     try {
       for (const slide of data.slides) {
-        if (slide.layout !== 'image' || !slide.imageQuery) continue;
+        if (p.imageMode === 'none' || !slide.imageQuery || (slide.layout !== 'image' && !slide.needsImage)) continue;
         if (genAbort?.signal.aborted) break;
         try { const m = await commonsPicture(slide.imageQuery, genAbort?.signal); if(m) slide.image=m.id; } catch(e) { console.warn('Image unavailable',e); }
       }
