@@ -195,11 +195,22 @@ dialog p{margin-bottom:16px;color:var(--mu)}
  .acts .btn{flex:1 1 100%}.list .thumb{width:96px}.two{grid-template-columns:1fr}.ths{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* HopeSpark 2.0 layouts */
+.sv .s-t,.sv .num,.sv .hs-col b{font-family:var(--hsfont,var(--hd)),var(--hd)}
+.hs-cols{display:flex;gap:2cqw;align-items:stretch}
+.hs-col{flex:1;min-width:0;padding:2.3cqw;border-radius:1.5cqw;background:color-mix(in srgb,var(--sa) 15%,transparent);border:.12cqw solid color-mix(in srgb,var(--sa) 45%,transparent);font-size:2cqw;overflow-wrap:anywhere}
+.hs-col b{display:block;font-size:2.8cqw;color:var(--sa);margin-bottom:1cqw}
+.hs-table{width:100%;border-collapse:collapse;font-size:1.9cqw;table-layout:fixed}
+.hs-table th,.hs-table td{padding:1.1cqw;text-align:left;border:.12cqw solid color-mix(in srgb,var(--sa) 45%,transparent);overflow-wrap:anywhere}
+.hs-table th{background:color-mix(in srgb,var(--sa) 28%,transparent);color:var(--st)}
+.hs-table tr:nth-child(even){background:color-mix(in srgb,var(--sa) 9%,transparent)}
 </style>
 
 <!-- Existing Clerk integration. The publishable key is designed to be public. -->
 <script defer crossorigin="anonymous" src="https://main-slug-1411.clerk.accounts.dev/npm/@clerk/ui@1/dist/ui.browser.js"></script>
 <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_test_bWFpbi1zbHVnLTE0MTEuY2xlcmsuYWNjb3VudHMuZGV2JA" src="https://main-slug-1411.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
 <div id="boot" role="status"><div>
@@ -326,7 +337,7 @@ const THEMES = {
   paper:{name:'Clean White', css:'#ffffff', bg:'FFFFFF', tx:'171923', ac:'2F5BEA', mu:'5D6473'}
 };
 const THEME_OPTS = Object.entries(THEMES).map(([k, t]) => [k, t.name]);
-const LAYOUTS = {title:'Title', bullets:'Bullets', image:'Image and text', stat:'Key number', chart:'Bar chart', quote:'Quote', closing:'Closing'};
+const LAYOUTS = {title:'Title', bullets:'Bullets', image:'Image and text', stat:'Key number', chart:'Bar chart', quote:'Quote', closing:'Closing',columns:'Columns',table:'Table'};
 const ANIMS = {none:'None', fade:'Fade', rise:'Rise', reveal:'Reveal', drift:'Drift', zoom:'Zoom', blur:'Focus', stagger:'One by one', grow:'Grow bars', count:'Count up'};
 const LANGS = ['English','Hindi','Punjabi','Spanish','French','German','Portuguese','Arabic','Japanese'];
 const TONES = ['Professional','Friendly','Persuasive','Academic','Inspiring','Simple'];
@@ -347,7 +358,12 @@ function normSlide(x) {
     bullets:(Array.isArray(x.bullets) ? x.bullets : []).map(b => str(b, 400)).filter(Boolean).slice(0, 8),
     stat:{value:str(x.stat?.value, 24), label:str(x.stat?.label, 240)},
     chart:(Array.isArray(x.chart) ? x.chart : []).slice(0, 8).map(c => ({label:str(c?.label, 40), value:Math.max(0, Number(c?.value) || 0)})),
-    image:str(x.image, 40), notes:str(x.notes, 4000)
+    image:str(x.image, 40), notes:str(x.notes, 4000),
+    imageQuery:str(x.imageQuery, 180),
+    columns:(Array.isArray(x.columns) ? x.columns : []).slice(0,3).map(c=>({heading:str(c?.heading,80),text:str(c?.text,350)})),
+    table:{headers:(Array.isArray(x.table?.headers)?x.table.headers:[]).slice(0,5).map(v=>str(v,70)), rows:(Array.isArray(x.table?.rows)?x.table.rows:[]).slice(0,7).filter(Array.isArray).map(r=>r.slice(0,5).map(v=>str(v,100)))},
+    font:['Poppins','Georgia','Arial','DM Sans','Bricolage Grotesque','Verdana'].includes(x.font)?x.font:'Bricolage Grotesque',
+    transition:['fade','slide','zoom','dissolve'].includes(x.transition)?x.transition:'fade'
   };
   s.anim = autoAnim(s);
   for (const k of ['title','body','visual']) if (has(ANIMS, x.anim?.[k])) s.anim[k] = x.anim[k];
@@ -372,9 +388,11 @@ function slideHTML(s, theme) {
   else if (s.layout === 'image') inner = `<div class="si split"><div>${T}${sub}${ul}</div>${pic}</div>`;
   else if (s.layout === 'stat') inner = `<div class="si">${T}<div data-p="visual"><div class="num">${esc(s.stat.value)}</div></div><div class="s-s" data-p="body">${esc(s.stat.label)}</div>${ul}</div>`;
   else if (s.layout === 'chart') { const max = Math.max(1, ...s.chart.map(c => c.value)); inner = `<div class="si">${T}${sub}<div class="bars" data-p="visual">${s.chart.map(c => `<div><b>${esc(c.value)}</b><i style="height:${c.value / max * 72}%"></i><span>${esc(c.label)}</span></div>`).join('')}</div></div>`; }
+  else if (s.layout === 'columns') inner = `<div class="si">${T}${sub}<div class="hs-cols" data-p="visual">${(s.columns||[]).map(c=>`<div class="hs-col"><b>${esc(c.heading)}</b><p>${esc(c.text)}</p></div>`).join('')}</div></div>`;
+  else if (s.layout === 'table') {const tb=s.table||{headers:[],rows:[]}; inner=`<div class="si">${T}${sub}<table class="hs-table" data-p="visual"><thead><tr>${tb.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r=>`<tr>${tb.headers.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
   else inner = `<div class="si">${T}${sub}${ul}</div>`;
   const dense = s.title.length + s.subtitle.length + s.bullets.join('').length > 430 || s.bullets.length > 6;
-  return `<div class="sv ${cls}${dense ? ' dense' : ''}" style="--sb:${t.css};--st:#${t.tx};--sa:#${t.ac};--sm:#${t.mu}">${inner}</div>`;
+  return `<div class="sv ${cls}${dense ? ' dense' : ''}" style="--sb:${t.css};--st:#${t.tx};--sa:#${t.ac};--sm:#${t.mu};--hsfont:${['Poppins','Georgia','Arial','DM Sans','Bricolage Grotesque','Verdana'].includes(s.font)?s.font:'Bricolage Grotesque'}">${inner}</div>`;
 }
 const FRAMES = {
   fade:[{opacity:0},{opacity:1}], rise:[{opacity:0, transform:'translateY(35px)'},{opacity:1, transform:'none'}],
@@ -471,6 +489,17 @@ async function generate(prompt = '') {
       console.error(e); const yes = await ask({title:'Generation failed', body:`<p>${esc(e.message)}</p><p>You can build an editable English outline instead.</p>`, ok:'Build outline'}); if (!yes) return;
     } finally { $('#busy').hidden = true; }
   }
+  if (data) {
+    // Download relevant, openly licensed Wikimedia Commons images when available.
+    $('#busy').hidden = false;
+    try {
+      for (const slide of data.slides) {
+        if (slide.layout !== 'image' || !slide.imageQuery) continue;
+        if (genAbort?.signal.aborted) break;
+        try { const m = await commonsPicture(slide.imageQuery, genAbort?.signal); if(m) slide.image=m.id; } catch(e) { console.warn('Image unavailable',e); }
+      }
+    } finally { $('#busy').hidden=true; }
+  }
   const d = addDeck(data || starterDraft(p)); go('edit/' + d.id);
 }
 
@@ -483,6 +512,24 @@ async function addImage(file) {
   const m = {id:uid(), name:str(file.name, 100), src:c.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', .86), w:c.width, h:c.height, created:Date.now()};
   S.media.push(m); save(); return m;
 }
+
+async function commonsPicture(query, signal) {
+  const url=new URL('https://commons.wikimedia.org/w/api.php');
+  url.search=new URLSearchParams({action:'query',generator:'search',gsrsearch:query+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'5',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'1000',format:'json',origin:'*'});
+  const r=await fetch(url,{signal}); if(!r.ok) return null;
+  const j=await r.json(); const pages=Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+  for(const page of pages){
+    const info=page.imageinfo?.[0]; if(!info?.thumburl) continue;
+    const license=info.extmetadata?.LicenseShortName?.value||'';
+    if(!/^(CC BY|CC0|Public domain|PD|Attribution)/i.test(license)) continue;
+    const img=await fetch(info.thumburl,{signal}); if(!img.ok) continue;
+    const blob=await img.blob(); if(!blob.type.startsWith('image/')) continue;
+    const m=await addImage(new File([blob],page.title.replace(/^File:/,''),{type:blob.type}));
+    m.source=info.descriptionurl||info.url; m.license=license; m.credit=(info.extmetadata?.Artist?.value||'').replace(/<[^>]*>/g,'').slice(0,200); save(); return m;
+  }
+  return null;
+}
+
 async function upload(multiple) {
   const out = [];
   for (const f of await pick('image/png,image/jpeg,image/webp,image/gif', multiple)) try { out.push(await addImage(f)); } catch (e) { toast(e.message || 'That image could not be read.', {bad:true}); }
@@ -639,6 +686,10 @@ function renderEditor(d) {
     + (s.layout === 'stat' ? area('value','Key number',s.stat.value) + area('label','Number label',s.stat.label) : '')
     + (s.layout === 'chart' ? area('chart','Chart data, one "Label: value" per line',s.chart.map(c => `${c.label}: ${c.value}`).join('\n')) : '')
     + (s.layout === 'image' ? sel('image','Picture',[['','None'],...S.media.map(m => [m.id, m.name])],s.image) + '<button class="btn sm" data-act="supload">Upload picture</button>' : '')
+    + (s.layout === 'columns' ? area('columnsJson','Columns (JSON)',JSON.stringify(s.columns||[],null,2)) : '')
+    + (s.layout === 'table' ? area('tableJson','Table (JSON)',JSON.stringify(s.table||{headers:[],rows:[]},null,2)) : '')
+    + sel('font','Slide font',['Bricolage Grotesque','Poppins','Georgia','Arial','DM Sans','Verdana'],s.font||'Bricolage Grotesque')
+    + sel('transition','Transition',['fade','slide','zoom','dissolve'],s.transition||'fade')
     + '<h3>Motion</h3>' + ['title','body','visual'].map(k => sel('anim.' + k, k[0].toUpperCase() + k.slice(1), Object.entries(ANIMS), s.anim[k])).join('') + '<button class="btn sm" data-act="auto">Auto-pick motion</button>' + area('notes','Speaker notes',s.notes);
   preview(true);
 }
@@ -646,6 +697,7 @@ function edit(el) {
   const d = deck(editing), s = current(), k = el.dataset.f, v = el.value;
   if (k === 'deckTitle') d.title = v; else if (k === 'theme') d.theme = v;
   else if (k === 'bullets') s.bullets = v.split('\n').filter(x => x.trim()).slice(0, 8);
+  else if (k === 'columnsJson' || k === 'tableJson') { try { const obj=JSON.parse(v); if(k==='columnsJson' && Array.isArray(obj)) s.columns=obj.slice(0,3).map(c=>({heading:str(c.heading,80),text:str(c.text,350)})); else if(k==='tableJson' && Array.isArray(obj.headers) && Array.isArray(obj.rows)) s.table={headers:obj.headers.slice(0,5).map(x=>str(x,70)),rows:obj.rows.slice(0,7).filter(Array.isArray).map(r=>r.slice(0,5).map(x=>str(x,100)))}; else return; } catch { return; } }
   else if (k === 'value' || k === 'label') s.stat[k] = v;
   else if (k === 'chart') s.chart = v.split('\n').filter(x => x.trim()).slice(0, 8).map(l => { const i = l.lastIndexOf(':'); return {label:(i < 0 ? l : l.slice(0, i)).trim(), value:Math.max(0, parseFloat(l.slice(i + 1)) || 0)}; });
   else if (k.startsWith('anim.')) s.anim[k.slice(5)] = v; else s[k] = v;
@@ -656,7 +708,7 @@ function edit(el) {
 let show, at = 0, startX = 0;
 function step(n) {
   at = Math.max(0, Math.min(show.slides.length - 1, at + n));
-  $('#pslide').innerHTML = slideHTML(show.slides[at], show.theme); $('#pcount').textContent = `${at + 1} / ${show.slides.length}`; playMotion($('#pslide'), show.slides[at]);
+  $('#pslide').innerHTML = slideHTML(show.slides[at], show.theme); $('#pcount').textContent = `${at + 1} / ${show.slides.length}`; if (!reduced()) {const el=$('#pslide'), tr=show.slides[at].transition||'fade'; const frames={fade:[{opacity:0},{opacity:1}],slide:[{opacity:0,transform:'translateX(6%)'},{opacity:1,transform:'none'}],zoom:[{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],dissolve:[{opacity:0,filter:'blur(10px)'},{opacity:1,filter:'blur(0)'}]}; el.animate(frames[tr]||frames.fade,{duration:550,easing:'ease-out'});} playMotion($('#pslide'), show.slides[at]);
 }
 function present(d) { show = d; at = route()[0] === 'edit' ? cur : 0; $('#present').hidden = false; step(0); $('#present').requestFullscreen?.().catch(() => {}); }
 function stopShow() { show = null; $('#present').hidden = true; if (document.fullscreenElement) document.exitFullscreen(); }
