@@ -265,6 +265,15 @@ dialog p{margin-bottom:16px;color:var(--mu)}
 }
 .hs-chat-dialog .hs-chat-compose button svg {width:20px;height:20px;flex-shrink:0}
 </style>
+<style>
+#home-composer .hs-chat-compose{margin:10px 0 4px;gap:8px}
+#home-composer textarea{min-height:72px}
+#home-composer .hs-chat-compose button{flex-shrink:0}
+#home-composer .dfoot{display:none}
+#home-composer details{margin-bottom:10px}
+#home-composer .hs-chat-compose{justify-content:flex-end}
+#home-composer .hs-enhance-btn span{display:inline}
+</style>
 </head>
 <body>
 <div id="boot" role="status"><div>
@@ -528,8 +537,8 @@ async function callAI(payload) {
   } finally { clearTimeout(timer); }
 }
 // Chat-style prompt composer. The backend receives the same generation payload.
-function chatComposer(initial = '') {
-  const d = $('#dlg'); d.className = 'wide hs-chat-dialog';
+function chatComposer(initial = '', inline = null) {
+  const d = inline || $('#dlg'); if (!inline) d.className = 'wide hs-chat-dialog';
   d.innerHTML = `<form id="hs-chat-form"><h2>Create with HopeSpark AI</h2><p class="mu">Describe your presentation, use voice typing or enhance your prompt before generating.</p>
     <div class="hs-chat-history" id="hs-chat-history" aria-live="polite"></div>
     <div class="hs-chat-compose hs-enhance-compose"><textarea name="prompt" required minlength="3" maxlength="4000" rows="4" placeholder="Ask HopeSpark to create a presentation…">${esc(initial)}</textarea><button class="btn hs-enhance-btn" type="button" id="enhance-prompt" title="Enhance Prompt" aria-label="Enhance Prompt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/></svg><span>Enhance Prompt</span></button><button class="btn pri" type="submit" aria-label="Send prompt">↑</button></div><p id="enhance-status" class="mu" role="status" aria-live="polite" style="font-size:12px;min-height:1em"></p>
@@ -541,6 +550,14 @@ function chatComposer(initial = '') {
     <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS,S.settings.lang)}</select></label></details>
     <div class="dfoot"><button type="button" class="btn" id="chat-cancel">Cancel</button></div></form>`;
   const f = $('#hs-chat-form',d), input = $('textarea',f);
+  if (inline) {
+    $('h2',f).hidden = true;
+    $('p.mu',f).hidden = true;
+    $('#hs-chat-history',d).hidden = true;
+    input.placeholder = 'Type a topic or describe your presentation…';
+    input.rows = 3;
+    $('button[type=submit]',f).textContent = 'Generate ↑';
+  }
   const enhance = $('#enhance-prompt',d), status = $('#enhance-status',d);
 
   // HopeSpark voice input and model indicator
@@ -627,18 +644,26 @@ function chatComposer(initial = '') {
       else status.textContent = 'Enhancement cancelled or timed out. Your original is unchanged.';
     } finally {
       clearTimeout(timer); enhance.disabled = false; mic.disabled = false; input.readOnly = false; send.disabled = false;
-      enhanceAbort = null; if (d.open) input.focus();
+      enhanceAbort = null; if (inline || d.open) input.focus();
     }
   };
   d.addEventListener('close', () => { if (enhanceAbort) enhanceAbort.abort(); }, {once:true});
-  $('#chat-cancel',d).onclick = () => d.close();
+  $('#chat-cancel',d).onclick = () => { if (!inline) d.close(); };
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!enhance.disabled)f.requestSubmit();}});
+  if (inline) {
+    $('#chat-cancel',d).hidden = true;
+    f.onsubmit = e => {
+      e.preventDefault(); if (input.value.trim().length < 3) { input.focus(); return; }
+      stopVoice(); generate('', new FormData(f));
+    };
+    return;
+  }
   let result=null;
   f.onsubmit=e=>{e.preventDefault();if(input.value.trim().length<3)return;result=new FormData(f);d.close();};
   return new Promise(resolve=>{d.onclose=()=>resolve(result);d.showModal();input.focus();});
 }
-async function generate(prompt = '') {
-  const f = await chatComposer(prompt);
+async function generate(prompt = '', supplied = null) {
+  const f = supplied || await chatComposer(prompt);
   if (!f) return;
   const p = {prompt:f.get('prompt').trim(), slides:Number(f.get('slides')), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
   let data;
@@ -879,9 +904,11 @@ function render() {
   else if (r === 'settings') h = head('Settings') + `<div class="sets"><div class="box"><h2>Defaults</h2>${[['theme','Theme',THEME_OPTS],['tone','Writing tone',TONES],['lang','Language',LANGS],['motion','Motion',[['cinematic','Cinematic'],['soft','Soft'],['snappy','Snappy']]]].map(([k, t, l]) => `<label class="fld"><span>${t}</span><select class="in" data-set="${k}">${opts(l, S.settings[k])}</select></label>`).join('')}</div>
     <div class="box"><h2>Your data</h2><p>Saved only in this browser. Download a backup regularly.</p><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="import">Import</button></div>
     <div class="box"><h2>Account</h2><button class="btn" data-act="account">Manage account</button><button class="btn dan" data-act="signout">Log out</button></div></div>`;
-  else h = `<div class="hero"><h1>Welcome back, ${esc(user.firstName || 'creator')}</h1><p>What will you present today?</p><form class="quick" id="quick"><input aria-label="Presentation topic" placeholder="Type a topic"><button class="btn pri" type="submit">Generate</button></form><div class="acts"><button class="btn" data-act="create">Blank presentation</button><button class="btn" data-act="import">Import file</button></div></div>
+  else h = `<div class="hero"><h1>Welcome back, ${esc(user.firstName || 'creator')}</h1><p>What will you present today?</p><div id="home-composer" class="hs-chat-dialog"></div><div class="acts"><button class="btn" data-act="create">Blank presentation</button><button class="btn" data-act="import">Import file</button></div></div>
     <div class="vh"><div><h2>Recent</h2></div></div>${cards([...live].sort((a, b) => b.updated - a.updated).slice(0, 4))}<div class="vh"><h2>Templates</h2></div><div class="grid">${TEMPLATES.map((x, i) => `<article class="card"><button class="thumb" data-act="template" data-id="${i}">${slideHTML(normSlide(x.slides[0]), x.theme)}</button><div class="cb"><b>${esc(x.title)}</b></div></article>`).join('')}</div>`;
   $('#view').innerHTML = h;
+  const homeComposer = $('#home-composer');
+  if (homeComposer) chatComposer('', homeComposer);
 }
 function closeSide() { $('#side').classList.remove('open'); $('#scrim').hidden = true; }
 function deckMenu(btn, d) {
