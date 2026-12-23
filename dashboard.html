@@ -223,6 +223,15 @@ dialog p{margin-bottom:16px;color:var(--mu)}
 .hs-chat-compose button{border-radius:50%;width:42px;height:42px;font-size:22px;padding:0}
 .hs-chat-history:empty{display:none}
 </style>
+
+<style>
+.hs-voice-btn{color:var(--p3);border:1px solid var(--ln);padding:9px 12px}
+.hs-voice-btn.recording{color:#fca5a5;border-color:#ef4444;background:rgba(239,68,68,.15);animation:hsVoicePulse 1s ease-in-out infinite}
+@keyframes hsVoicePulse{50%{box-shadow:0 0 0 5px rgba(239,68,68,.2)}}
+.hs-model-indicator{display:inline-flex;align-items:center;gap:8px;margin:10px 0 2px;padding:6px 10px;border:1px solid var(--ln);border-radius:10px;color:var(--p3);font-size:13px;font-weight:600}
+.hs-model-indicator small{color:var(--mu);font-size:11px;font-weight:400}
+@media(prefers-reduced-motion:reduce){.hs-voice-btn.recording{animation:none}}
+</style>
 </head>
 <body>
 <div id="boot" role="status"><div>
@@ -500,11 +509,70 @@ function chatComposer(initial = '') {
     <div class="dfoot"><button type="button" class="btn" id="chat-cancel">Cancel</button></div></form>`;
   const f = $('#hs-chat-form',d), input = $('textarea',f);
   const enhance = $('#enhance-prompt',d), status = $('#enhance-status',d);
+
+  // HopeSpark voice input and model indicator
+  const mic = document.createElement('button');
+  mic.type = 'button'; mic.className = 'btn hs-voice-btn';
+  mic.title = 'Voice to text'; mic.setAttribute('aria-label','Start voice recording');
+  mic.setAttribute('aria-pressed','false');
+  mic.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>';
+  enhance.before(mic);
+  const model = document.createElement('div');
+  model.className = 'hs-model-indicator';
+  model.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><span>HopeSpark 2.0</span><small>Default</small>';
+  $('.hs-chat-compose',f).after(model);
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null, recording = false, base = '', transcript = '';
+  function resetMic() {
+    recording = false; mic.classList.remove('recording');
+    mic.setAttribute('aria-pressed','false'); mic.setAttribute('aria-label','Start voice recording');
+    mic.title = 'Voice to text';
+  }
+  function stopVoice() {
+    if (recognition) { try { recognition.abort(); } catch {} recognition = null; }
+    resetMic();
+  }
+  mic.onclick = () => {
+    if (recording) { if (recognition) recognition.stop(); return; }
+    if (!Speech) { status.textContent = 'Voice typing is not supported in this browser. Try Chrome or Edge.'; return; }
+    const r = new Speech(); recognition = r;
+    r.continuous = true; r.interimResults = true;
+    const lang = $('[name=language]',f)?.value;
+    r.lang = ({English:'en-IN',Hindi:'hi-IN',Punjabi:'pa-IN'})[lang] || navigator.language || 'en-IN';
+    base = input.value.trim(); transcript = '';
+    r.onresult = e => {
+      if (recognition !== r) return;
+      let words = '';
+      for (let i=0;i<e.results.length;i++) words += e.results[i][0].transcript + ' ';
+      transcript = words.trim();
+      input.value = (base + (base && transcript ? ' ' : '') + transcript).slice(0,4000);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    r.onerror = e => {
+      if (recognition !== r) return;
+      status.textContent = e.error === 'not-allowed' ? 'Microphone permission denied. Allow microphone access in your browser.' : 'Voice typing stopped: ' + e.error;
+    };
+    r.onend = () => {
+      if (recognition !== r) return;
+      recognition = null; resetMic();
+      if (transcript && !status.textContent.startsWith('Voice typing stopped')) status.textContent = 'Voice converted to text. Review it before sending.';
+      else if (status.textContent === 'Listening… Click the microphone to stop.') status.textContent = 'Recording stopped.';
+    };
+    try {
+      r.start(); recording = true; mic.classList.add('recording');
+      mic.setAttribute('aria-pressed','true'); mic.setAttribute('aria-label','Stop voice recording');
+      mic.title = 'Stop recording'; status.textContent = 'Listening… Click the microphone to stop.';
+    } catch(e) { recognition = null; resetMic(); status.textContent = 'Could not start microphone: ' + e.message; }
+  };
+  d.addEventListener('close',stopVoice,{once:true});
+  f.addEventListener('submit',stopVoice);
+
   let enhanceAbort = null;
   enhance.onclick = async () => {
+    stopVoice();
     const original = input.value.trim();
     if (original.length < 3) { status.textContent = 'Write a topic first.'; input.focus(); return; }
-    enhance.disabled = true; input.readOnly = true;
+    enhance.disabled = true; mic.disabled = true; input.readOnly = true;
     const send = $('button[type=submit]',f); send.disabled = true;
     status.textContent = 'Enhancing your prompt…';
     enhanceAbort = new AbortController();
@@ -525,7 +593,7 @@ function chatComposer(initial = '') {
       if (!enhanceAbort.signal.aborted) status.textContent = e.message || 'Could not enhance prompt. Your original is unchanged.';
       else status.textContent = 'Enhancement cancelled or timed out. Your original is unchanged.';
     } finally {
-      clearTimeout(timer); enhance.disabled = false; input.readOnly = false; send.disabled = false;
+      clearTimeout(timer); enhance.disabled = false; mic.disabled = false; input.readOnly = false; send.disabled = false;
       enhanceAbort = null; if (d.open) input.focus();
     }
   };
