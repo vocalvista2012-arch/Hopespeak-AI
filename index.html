@@ -4,8 +4,8 @@
   
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BETA AI — Imagine. Generate. Present.</title>
-<meta name="description" content="BETA AI creates presentations from your ideas, with motion chosen for every element.">
+<title>HopeSpeak AI — Imagine. Generate. Present.</title>
+<meta name="description" content="HopeSpeak AI creates presentations from your ideas, with motion chosen for every element.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -31,8 +31,22 @@ section{position:relative;padding:120px 6vw;max-width:1280px;margin:0 auto}
 .btn-p:hover{box-shadow:0 12px 40px -6px rgba(139,92,246,.9),inset 0 1px 0 rgba(255,255,255,.3)}.btn-p:active{transform:scale(.97)!important}
 .btn-g{border:1px solid var(--ln);background:rgba(255,255,255,.03)}.btn-g:hover{border-color:var(--p2);background:rgba(139,92,246,.1)}
 /* ===== LOADER ===== */
-#loader{position:fixed;inset:0;background:var(--bg);z-index:999;display:grid;place-items:center}
-#loader svg{width:72px;overflow:visible}#loader path{stroke:var(--p2);stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:300;stroke-dashoffset:300}
+#loader{position:fixed;inset:0;z-index:999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 45%,#1a1036,var(--bg) 62%)}
+.ld-in{display:flex;flex-direction:column;align-items:center}
+.ld-mark{position:relative;width:200px;height:200px}
+.ld-mark svg{position:relative;width:100%;height:100%;overflow:visible}
+.ld-glow{position:absolute;inset:30px;border-radius:50%;background:linear-gradient(135deg,var(--p),#6D8CFF);filter:blur(40px);animation:ldGlow 2.4s ease-in-out infinite}
+.ld-orbit,.ld-wave{transform-origin:100px 100px}
+.ld-orbit{animation:rot 4s linear infinite}
+.ld-orbit.rev{animation-duration:6s;animation-direction:reverse}
+.ld-wave{stroke:var(--p2);stroke-width:1.5;opacity:0;animation:ldWave 2.4s ease-out infinite}
+.ld-wave.w2{animation-delay:1.2s}
+.ld-h path{stroke:url(#ldg);stroke-width:13;stroke-linecap:round;stroke-dasharray:100 200;stroke-dashoffset:110}
+.ld-word{margin-top:22px;font:800 26px var(--hd);letter-spacing:.02em;white-space:nowrap;opacity:0}
+.ld-bar{width:180px;height:3px;margin-top:18px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+.ld-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--p),var(--p3),#6D8CFF);transform:scaleX(0);transform-origin:left}
+@keyframes ldGlow{0%,100%{opacity:.3;transform:scale(.85)}50%{opacity:.6;transform:scale(1.12)}}
+@keyframes ldWave{0%{opacity:.6;transform:scale(.7)}100%{opacity:0;transform:scale(1.7)}}
 /* ===== 3. NAVIGATION ===== */
 nav{position:fixed;top:16px;left:50%;transform:translateX(-50%);width:min(1120px,94vw);z-index:100;display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 20px;border-radius:16px;border:1px solid transparent;transition:background .4s,border-color .4s,backdrop-filter .4s,top .4s}
 nav.sc{background:rgba(12,12,18,.72);backdrop-filter:blur(16px);border-color:var(--ln);top:10px}
@@ -145,7 +159,7 @@ nav.sc{background:rgba(12,12,18,.72);backdrop-filter:blur(16px);border-color:var
 .gl .prog{max-width:320px;margin:16px auto 0}
 .step-t{color:var(--p3);font-size:14px;min-height:22px}
 
-/* ===== BETA AI EMAIL OTP ===== */
+/* ===== HopeSpeak AI EMAIL OTP ===== */
 
 /* ===== 13. FOOTER ===== */
 footer{border-top:1px solid var(--ln);background:var(--bg2);padding:70px 6vw 30px;margin-top:60px}
@@ -173,11 +187,41 @@ footer{border-top:1px solid var(--ln);background:var(--bg2);padding:70px 6vw 30p
 </head>
 <body>
 <canvas id="bgfx" aria-hidden="true"></canvas>
-<div id="loader" aria-hidden="true"><svg viewBox="0 0 60 70"><path id="lp" d="M12 6v58M12 6h18a12 12 0 010 26H12m0 0h22a16 16 0 010 32H12"/></svg></div>
+<div id="loader" aria-hidden="true">
+  <div class="ld-in">
+    <div class="ld-mark">
+      <span class="ld-glow"></span>
+      <svg viewBox="0 0 200 200" fill="none">
+        <defs>
+          <linearGradient id="ldg" gradientUnits="userSpaceOnUse" x1="70" y1="60" x2="130" y2="140">
+            <stop stop-color="#C4B5FD"/><stop offset="1" stop-color="#8B5CF6"/>
+          </linearGradient>
+        </defs>
+        <circle class="ld-wave" cx="100" cy="100" r="66"/>
+        <circle class="ld-wave w2" cx="100" cy="100" r="66"/>
+        <g class="ld-orbit">
+          <circle cx="100" cy="100" r="88" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round" stroke-dasharray="150 403"/>
+          <circle cx="188" cy="100" r="4.5" fill="#C4B5FD"/>
+        </g>
+        <g class="ld-orbit rev">
+          <circle cx="100" cy="100" r="74" stroke="#6D8CFF" stroke-opacity=".7" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="95 370"/>
+          <circle cx="26" cy="100" r="3" fill="#6D8CFF"/>
+        </g>
+        <g class="ld-h">
+          <path pathLength="100" d="M76 134V66"/>
+          <path pathLength="100" d="M124 66V134"/>
+          <path pathLength="100" d="M76 100H124"/>
+        </g>
+      </svg>
+    </div>
+    <div class="ld-word">HopeSpeak AI</div>
+    <div class="ld-bar"><i></i></div>
+  </div>
+</div>
 
 <!-- ===== 3. NAVIGATION ===== -->
 <nav id="nav">
-  <a href="#hero" class="logo" aria-label="BETA AI home"><svg viewBox="0 0 60 70" fill="none"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#C4B5FD"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs><path d="M12 6v58M12 6h18a12 12 0 010 26H12m0 0h22a16 16 0 010 32H12" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>BETA AI</a>
+  <a href="#hero" class="logo" aria-label="HopeSpeak AI home"><svg viewBox="0 0 60 70" fill="none"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#C4B5FD"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs><path d="M12 6v58M48 6v58M12 35h36" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>HopeSpeak AI</a>
   <div class="nl"><a href="#hero" class="on">Home</a><a href="#features">Features</a><a href="#how">How It Works</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a></div>
   <div class="nr"><button class="t" data-auth="login">Log in</button><button class="t" data-auth="signup">Sign up</button><button class="btn btn-p mag" data-gen>TRY FOR FREE <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></button>
     <button class="burger" id="bg" aria-label="Open menu" aria-expanded="false"><i></i><i></i></button></div>
@@ -190,14 +234,14 @@ footer{border-top:1px solid var(--ln);background:var(--bg2);padding:70px 6vw 30p
   <div class="glow" style="left:50%;top:-120px;margin-left:-320px"></div>
   <span class="ann r0"><b></b>INTRODUCING THE FUTURE OF PRESENTATIONS</span>
   <h1 id="h1"><span class="w"><span>Presentations,</span></span><br><span class="w"><span class="grad">Reimagined by AI.</span></span></h1>
-  <p class="hero-p r0">Turn your ideas into extraordinary presentations. Let BETA AI handle the writing, design, visuals and motion — while you focus on what matters.</p>
+  <p class="hero-p r0">Turn your ideas into extraordinary presentations. Let HopeSpeak AI handle the writing, design, visuals and motion — while you focus on what matters.</p>
   <div class="cta r0"><button class="btn btn-p mag" data-gen>TRY FOR FREE <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></button><a href="#features" class="btn btn-g mag">EXPLORE FEATURES</a></div>
   <p class="trust r0">Create smarter. Design faster. Present better.</p>
   <div class="stage r0" id="stage">
     <div class="fl f1" data-d="30"><b>Motion AI</b><br>Chart → animated draw-in</div>
     <div class="fl f2" data-d="45"><b>Layout</b><br>Title + image + stats</div>
     <div class="ed" id="ed" data-d="10">
-      <div class="ed-t"><i></i><i></i><i></i><span>Future of Healthcare — BETA AI</span><em>Auto-saved</em></div>
+      <div class="ed-t"><i></i><i></i><i></i><span>Future of Healthcare — HopeSpeak AI</span><em>Auto-saved</em></div>
       <div class="th"><div class="a"></div><div></div><div></div><div></div></div>
       <div class="cv"><div class="slide"><div><h4>Diagnosis, accelerated.</h4><small>How machine learning is shortening the path from scan to answer.</small></div><div class="mini"><i style="height:40%"></i><i style="height:62%"></i><i style="height:78%"></i><i style="height:100%"></i></div></div></div>
       <div class="ai"><p class="me">Make a 10-slide deck on AI in healthcare for hospital managers.</p><p>Outline ready. I picked a count-up for the key statistic and a draw-in for the chart.</p><div class="ty"><i></i><i></i><i></i></div></div>
@@ -210,7 +254,7 @@ footer{border-top:1px solid var(--ln);background:var(--bg2);padding:70px 6vw 30p
 <!-- ===== 5. SIGNATURE: INTELLIGENT MOTION ===== -->
 <section id="motion">
   <div class="glow" style="right:-200px;top:40px"></div>
-  <div class="sec-h"><h2>Not just beautiful slides. Intelligent motion.</h2><p>BETA AI understands your content and chooses the right motion for every element.</p></div>
+  <div class="sec-h"><h2>Not just beautiful slides. Intelligent motion.</h2><p>HopeSpeak AI understands your content and chooses the right motion for every element.</p></div>
   <div class="demo">
     <div class="dst"><div class="ds" id="ds">
       <div class="hd"><h3 id="dT">Growth that compounds</h3><div class="sub" id="dS">Quarterly adoption across three regions</div></div>
@@ -246,7 +290,7 @@ footer{border-top:1px solid var(--ln);background:var(--bg2);padding:70px 6vw 30p
   <div class="sec-h"><h2>From a simple idea to a stunning presentation.</h2></div>
   <div class="steps" id="steps">
     <svg class="ln" viewBox="0 0 100 4" preserveAspectRatio="none"><line id="stl" x1="3" y1="2" x2="97" y2="2" vector-effect="non-scaling-stroke"/></svg>
-    <div class="st"><div class="n">01</div><h3>Describe</h3><p>Tell BETA AI what you want to present.</p><div class="mock">“A pitch for a community solar program, 8 slides, friendly tone.”</div></div>
+    <div class="st"><div class="n">01</div><h3>Describe</h3><p>Tell HopeSpeak AI what you want to present.</p><div class="mock">“A pitch for a community solar program, 8 slides, friendly tone.”</div></div>
     <div class="st"><div class="n">02</div><h3>Generate</h3><p>AI creates the content, structure, design and animations.</p><div class="mock"><div class="rw" style="width:80%"></div><div class="rw" style="width:55%"></div><div class="rw" style="width:68%"></div></div></div>
     <div class="st"><div class="n">03</div><h3>Present</h3><p>Preview, customize and export your presentation.</p><div class="mock"><div class="rw" style="width:100%;background:var(--p)"></div><div class="rw" style="width:40%"></div></div></div>
   </div>
@@ -281,12 +325,12 @@ footer{border-top:1px solid var(--ln);background:var(--bg2);padding:70px 6vw 30p
 <!-- ===== 13. FOOTER ===== -->
 <footer>
   <div class="fg">
-    <div><a href="#hero" class="logo" style="padding:0;display:flex;color:#fff"><svg viewBox="0 0 60 70" fill="none"><path d="M12 6v58M12 6h18a12 12 0 010 26H12m0 0h22a16 16 0 010 32H12" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>BETA AI</a><p>Imagine. Generate. Present.</p></div>
+    <div><a href="#hero" class="logo" style="padding:0;display:flex;color:#fff"><svg viewBox="0 0 60 70" fill="none"><path d="M12 6v58M48 6v58M12 35h36" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>HopeSpeak AI</a><p>Imagine. Generate. Present.</p></div>
     <div><h5>Product</h5><a href="#features">Features</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a></div>
     <div><h5>Company</h5><a href="#about">About</a><a href="#contact">Contact</a></div>
     <div><h5>Legal</h5><a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Service</a></div>
   </div>
-  <div class="cr"><span>© <span id="yr">2026</span> BETA AI. All rights reserved.</span><span>Your Ideas. Our Intelligence. Extraordinary Presentations.</span></div>
+  <div class="cr"><span>© <span id="yr">2026</span> HopeSpeak AI. All rights reserved.</span><span>Your Ideas. Our Intelligence. Extraordinary Presentations.</span></div>
 </footer>
 
 <!-- ===== 9. GENERATOR INTERFACE ===== -->
@@ -353,7 +397,7 @@ async function openClerkAuth(mode){
     else clerk.openSignUp();
   }catch(error){
     console.error('Clerk authentication error:',error);
-    alert('BETA AI sign-in is temporarily unavailable. Please refresh and try again.');
+    alert('HopeSpeak AI sign-in is temporarily unavailable. Please refresh and try again.');
   }
 }
 $$('[data-auth]').forEach(b=>b.addEventListener('click',()=>openClerkAuth(b.dataset.auth)));
@@ -411,9 +455,13 @@ $$('#sty button').forEach(b=>b.onclick=()=>{$$('#sty button').forEach(x=>x.class
 if(!G)$('#pt').textContent='Motion disabled (reduced-motion setting)';
 
 if(G){
-  /* Cinematic load: logo draws, loader lifts, hero reveals (the one orchestrated moment) */
+  /* Cinematic load: H draws, name glides in, loader lifts, hero reveals */
   const intro=gsap.timeline();
-  intro.to('#lp',{strokeDashoffset:0,duration:.9,ease:'power2.inOut'}).to('#loader',{yPercent:-100,duration:.8,ease:'expo.inOut',delay:.15})
+  intro.to('.ld-h path',{strokeDashoffset:0,duration:.7,ease:'power2.inOut',stagger:.22})
+   .to('.ld-bar i',{scaleX:1,duration:1.9,ease:'power1.inOut'},0)
+   .fromTo('.ld-word',{opacity:0,y:16,letterSpacing:'.3em'},{opacity:1,y:0,letterSpacing:'.02em',duration:.9,ease:'expo.out'},.75)
+   .to('.ld-in',{scale:1.15,opacity:0,duration:.5,ease:'power2.in'},2.1)
+   .to('#loader',{yPercent:-100,duration:.8,ease:'expo.inOut'},'-=.25')
    .from('.logo svg',{rotate:-90,scale:.4,opacity:0,duration:.8,ease:'back.out(1.4)'},'-=.4').from('nav',{y:-30,opacity:0,duration:.7,ease:'power3.out'},'<')
    .from('#h1 .w>span',{yPercent:110,duration:1.1,ease:'expo.out',stagger:.14},'-=.5').from('.r0',{y:24,opacity:0,duration:.8,ease:'power3.out',stagger:.08},'-=.8')
    .from('#ed',{rotateX:18,y:60,opacity:0,duration:1.3,ease:'expo.out'},'-=.9').set('#loader',{display:'none'});
@@ -451,7 +499,7 @@ if(G){
 </script>
 <script>
 window.addEventListener('load',()=>{
-  getClerk().then(()=>console.log('BETA AI Clerk authentication ready.'))
+  getClerk().then(c=>{const enter=u=>u&&location.replace('dashboard.html');c.addListener(e=>enter(e.user));enter(c.user)})
     .catch(error=>console.error('Clerk initialization failed:',error));
 });
 </script>
