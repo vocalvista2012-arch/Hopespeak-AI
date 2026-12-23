@@ -479,7 +479,7 @@ async function generate(prompt = '') {
     ${HOPESPARK_API_URL ? '' : '<p class="note">The AI backend is not connected yet. This builds an editable English outline with prompts for you to fill in.</p>'}
     <label class="fld"><span>Topic or prompt</span><textarea class="in" name="prompt" required minlength="3" maxlength="4000" placeholder="Example: How solar energy works, for Class 8 students">${esc(prompt)}</textarea></label>
     <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select (internet for now)</option><option value="internet">Images from internet</option><option value="ai" disabled>AI-generated images (API required)</option><option value="none">No images</option></select></label>
-    <p class="mu" style="font-size:12px;margin-bottom:12px">Internet images use Wikimedia Commons. AI image generation is not connected yet.</p>
+    <p class="mu" style="font-size:12px;margin-bottom:12px">Internet images are fetched through the HopeSpark image server. AI image generation is not connected yet.</p>
     <fieldset class="ths"><legend>Theme</legend>${Object.entries(THEMES).map(([k, x]) => `<label><input type="radio" name="theme" value="${k}"${k === c.theme ? ' checked' : ''}><span style="background:${x.css};color:#${x.tx}">${x.name}</span></label>`).join('')}</fieldset>
     <div class="two"><label class="fld"><span>Number of slides (3 to 20)</span><input class="in" type="number" name="slides" min="3" max="20" value="8" required></label>
     <label class="fld"><span>Writing tone</span><select class="in" name="tone">${opts(TONES, c.tone)}</select></label></div>
@@ -507,7 +507,7 @@ async function generate(prompt = '') {
         if (genAbort?.signal.aborted) break;
         try { const m = await commonsPicture(query, genAbort?.signal); if(m) { slide.image=m.id; found++; } } catch(e) { console.warn('Image unavailable',e); }
       }
-          if (p.imageMode === 'internet' && !found) toast('No internet images found. Check your connection or try another topic.', {bad:true});
+          if (p.imageMode === 'internet' && !found) toast('No images found. The image server may not be deployed or available. Check the Worker image-search endpoint.', {bad:true});
     } finally { $('#busy').hidden=true; }
   }
   const d = addDeck(data || starterDraft(p)); go('edit/' + d.id);
@@ -527,41 +527,26 @@ async function commonsPicture(query, signal) {
   const clean = String(query).replace(/[^\p{L}\p{N}\s-]/gu,' ').trim().slice(0,150);
   const words = clean.split(/\s+/).filter(Boolean);
   const terms = [...new Set([clean, words.slice(0,3).join(' '), words.slice(0,2).join(' ')])].filter(Boolean);
-  async function loadPicture(url, name, source, license, credit) {
-    const r = await fetch(url, {signal, mode:'cors'});
-    if (!r.ok) throw new Error('Image download failed');
-    const blob = await r.blob();
-    if (!blob.type.startsWith('image/')) throw new Error('Not an image');
-    const m = await addImage(new File([blob], name || 'Slide image', {type:blob.type}));
-    m.source=source; m.license=license; m.credit=credit; save(); return m;
-  }
+  const decode = v => { try { return decodeURIComponent(v || ''); } catch { return v || ''; } };
   for (const term of terms) {
     if (signal?.aborted) throw new Error('Cancelled');
     try {
-      const url = new URL('https://commons.wikimedia.org/w/api.php');
-      url.search = new URLSearchParams({action:'query',generator:'search',gsrsearch:term+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'12',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'1000',format:'json',origin:'*'});
-      const r = await fetch(url,{signal}); if (!r.ok) throw new Error('Commons search failed');
-      const j = await r.json();
-      const pages = Object.values(j.query?.pages || {}).sort((a,b)=>(a.index||0)-(b.index||0));
-      for (const page of pages) {
-        const info = page.imageinfo?.[0]; if (!info?.thumburl) continue;
-        const license = info.extmetadata?.LicenseShortName?.value || '';
-        if (!/^(CC BY|CC0|Public domain|PD|Attribution)/i.test(license)) continue;
-        try { return await loadPicture(info.thumburl, page.title.replace(/^File:/,''), info.descriptionurl||info.url, license, (info.extmetadata?.Artist?.value||'').replace(/<[^>]*>/g,'').slice(0,200)); }
-        catch(e) { if (signal?.aborted) throw e; }
-      }
-    } catch(e) { if (signal?.aborted) throw e; console.warn('Commons search failed',e); }
-    try {
-      const url = new URL('https://api.openverse.org/v1/images/');
-      url.search = new URLSearchParams({q:term, page_size:'12', license:'cc0,pdm,by,by-sa'});
-      const r = await fetch(url,{signal}); if (!r.ok) throw new Error('Openverse search failed');
-      const j = await r.json();
-      for (const item of j.results || []) {
-        if (!item.thumbnail) continue;
-        try { return await loadPicture(item.thumbnail, item.title || 'Slide image', item.foreign_landing_url, item.license, item.creator || ''); }
-        catch(e) { if (signal?.aborted) throw e; }
-      }
-    } catch(e) { if (signal?.aborted) throw e; console.warn('Openverse search failed',e); }
+      // The Worker downloads the image server-side, avoiding browser CORS failures.
+      const url = new URL('image-search', HOPESPARK_API_URL);
+      url.searchParams.set('q', term);
+      const r = await fetch(url, {signal});
+      if (!r.ok) throw new Error('Image search returned ' + r.status);
+      const blob = await r.blob();
+      if (!/^image\/(jpeg|png|webp|gif)(;|$)/i.test(blob.type)) throw new Error('Image endpoint did not return an image');
+      const m = await addImage(new File([blob], term, {type:blob.type}));
+      m.source = decode(r.headers.get('X-Image-Source'));
+      m.license = r.headers.get('X-Image-License') || '';
+      m.credit = decode(r.headers.get('X-Image-Credit'));
+      save(); return m;
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      console.warn('Worker image search failed:', term, e);
+    }
   }
   return null;
 }
