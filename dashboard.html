@@ -677,6 +677,8 @@ function chatComposer(initial = '', inline = null) {
   model.innerHTML = `<button type="button" class="btn hs-model-pick" aria-haspopup="dialog">⚡ Spark 1.0 ▾</button>`;
   const modelButton = $('.hs-model-pick',model);
   let selectedSpark = '1.0';
+  const modelInput = document.createElement('input');
+  modelInput.type='hidden'; modelInput.name='sparkModel'; modelInput.value='1.0'; f.append(modelInput);
   modelButton.setAttribute('aria-label','Choose Spark model');
   modelButton.onclick = () => {
     const picker = document.createElement('dialog');
@@ -727,6 +729,10 @@ function chatComposer(initial = '', inline = null) {
       if (i === 2) { updatePreview(); return; }
       selectedSpark = i === 1 ? '2.0' : '1.0';
       modelButton.textContent = '⚡ Spark '+selectedSpark+' ▾';
+      modelInput.value=selectedSpark;
+      const slideInput = $('input[name=slides]',f);
+      slideInput.max = selectedSpark === '2.0' ? '15' : '10';
+      if (Number(slideInput.value)>Number(slideInput.max)) slideInput.value=slideInput.max;
       picker.close();
     };
     updatePreview();
@@ -828,7 +834,7 @@ function chatComposer(initial = '', inline = null) {
 async function generate(prompt = '', supplied = null) {
   const f = supplied || await chatComposer(prompt);
   if (!f) return;
-  const p = {prompt:f.get('prompt').trim(), slides:Math.min(10, Math.max(3, Math.floor(Number(f.get('slides')) || 8))), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
+  const p = {prompt:f.get('prompt').trim(), sparkModel:f.get('sparkModel') || '1.0', slides:Math.min(f.get('sparkModel') === '2.0' ? 15 : 10, Math.max(3, Math.floor(Number(f.get('slides')) || 8))), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
   let data;
   $('#busy').hidden = false;
   try { data = {...await callAI(p), theme:p.theme}; }
