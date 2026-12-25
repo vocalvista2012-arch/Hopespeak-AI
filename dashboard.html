@@ -546,7 +546,7 @@ function themePalette(t) {
   return {name:str(t.name,60)||'My theme',bg,tx,ac,mu,css:t.gradient ? `linear-gradient(135deg,#${bg},#${end})` : `#${bg}`};
 }
 
-const LAYOUTS = {title:'Title', bullets:'Bullets', image:'Image and text', stat:'Key number', chart:'Bar chart', quote:'Quote', closing:'Closing',columns:'Columns',table:'Table'};
+const LAYOUTS = {title:'Title', bullets:'Bullets', image:'Image and text', stat:'Key number', chart:'Chart / Data Studio', quote:'Quote', closing:'Closing',columns:'Columns',table:'Table'};
 const ANIMS = {none:'None', fade:'Fade', rise:'Rise', reveal:'Reveal', drift:'Drift', zoom:'Zoom', blur:'Focus', stagger:'One by one', grow:'Grow bars', count:'Count up'};
 const LANGS = ['English','Hindi','Punjabi','Spanish','French','German','Portuguese','Arabic','Japanese'];
 const TONES = ['Professional','Friendly','Persuasive','Academic','Inspiring','Simple'];
@@ -567,6 +567,7 @@ function normSlide(x) {
     bullets:(Array.isArray(x.bullets) ? x.bullets : []).map(b => str(b, 400)).filter(Boolean).slice(0, 8),
     stat:{value:str(x.stat?.value, 24), label:str(x.stat?.label, 240)},
     chart:(Array.isArray(x.chart) ? x.chart : []).slice(0, 8).map(c => ({label:str(c?.label, 40), value:Math.max(0, Number(c?.value) || 0)})),
+    chartType:['bar','horizontal','pie','doughnut'].includes(x.chartType)?x.chartType:'bar',
     image:str(x.image, 40), notes:str(x.notes, 4000),
     imageQuery:str(x.imageQuery, 180), imageSource:str(x.imageSource, 20), needsImage:!!x.needsImage,
     columns:(Array.isArray(x.columns) ? x.columns : []).slice(0,3).map(c=>({heading:str(c?.heading,80),text:str(c?.text,350)})),
@@ -596,7 +597,7 @@ function slideHTML(s, theme) {
   if (s.layout === 'title' || s.layout === 'closing') { cls = 'big'; inner = `<div class="si">${T}${sub}${ul}</div><div class="art" data-p="visual"></div>`; }
   else if (s.layout === 'image') inner = `<div class="si split"><div>${T}${sub}${ul}</div>${pic}</div>`;
   else if (s.layout === 'stat') inner = `<div class="si">${T}<div data-p="visual"><div class="num">${esc(s.stat.value)}</div></div><div class="s-s" data-p="body">${esc(s.stat.label)}</div>${ul}</div>`;
-  else if (s.layout === 'chart') { const max = Math.max(1, ...s.chart.map(c => c.value)); inner = `<div class="si">${T}${sub}<div class="bars" data-p="visual">${s.chart.map(c => `<div><b>${esc(c.value)}</b><i style="height:${c.value / max * 72}%"></i><span>${esc(c.label)}</span></div>`).join('')}</div></div>`; }
+  else if (s.layout === 'chart') { inner = `<div class="si">${T}${sub}${dataChart(s)}</div>`; }
   else if (s.layout === 'columns') inner = `<div class="si">${T}${sub}<div class="hs-cols" data-p="visual">${(s.columns||[]).map(c=>`<div class="hs-col"><b>${esc(c.heading)}</b><p>${esc(c.text)}</p></div>`).join('')}</div></div>`;
   else if (s.layout === 'table') {const tb=s.table||{headers:[],rows:[]}; inner=`<div class="si">${T}${sub}<table class="hs-table" data-p="visual"><thead><tr>${tb.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r=>`<tr>${tb.headers.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
   else inner = `<div class="si">${T}${sub}${ul}</div>`;
@@ -1067,7 +1068,8 @@ async function exportPptx(d) {
       text(sub, {y:big ? 4.15 : s.layout === 'quote' ? 4.9 : s.layout === 'stat' ? 4.1 : 1.8, h:.8, fontSize:18, color:T.mu});
       if (s.layout === 'stat') text(s.stat.value, {y:2, h:1.8, fontSize:80, bold:true, color:T.ac});
       if (s.bullets.length && s.layout !== 'chart') text(s.bullets.map(b => ({text:b, options:{bullet:true, breakLine:true}})), {y:s.layout === 'stat' || big ? 5.1 : s.layout === 'quote' ? 5.8 : sub ? 2.7 : 2, h:s.layout === 'stat' || big ? 1.8 : s.layout === 'quote' ? 1.2 : 4, fontSize:19, paraSpaceAfter:9});
-      if (s.layout === 'chart' && s.chart.length) o.addChart(P.ChartType.bar, [{name:s.title || 'Data', labels:s.chart.map(c => c.label), values:s.chart.map(c => c.value)}], {x:.9, y:2.4, w:11.5, h:4.4, chartColors:[T.ac], catAxisLabelColor:T.tx, valAxisLabelColor:T.tx, showValue:true, dataLabelColor:T.tx});
+      if (s.layout === 'chart' && s.chart.length) o.addChart(s.chartType==='pie'?P.ChartType.pie:s.chartType==='doughnut'?P.ChartType.doughnut:P.ChartType.bar, [{name:s.title || 'Data', labels:s.chart.map(c => c.label), values:s.chart.map(c => c.value)}], {x:.9, y:2.4, w:11.5, h:4.4, barDir:s.chartType==='horizontal'?'bar':'col', chartColors:[T.ac,'38BDF8','F59E0B','34D399','F472B6','818CF8','FB7185','94A3B8'], catAxisLabelColor:T.tx, valAxisLabelColor:T.tx, showValue:true, dataLabelColor:T.tx, showLegend:['pie','doughnut'].includes(s.chartType)});
+      if (s.layout==='table' && s.table?.headers?.length) o.addTable([s.table.headers.map(v=>({text:v,options:{bold:true,fill:T.ac,color:'FFFFFF'}})),...s.table.rows.map(r=>s.table.headers.map((_,i)=>String(r[i]??'')))],{x:.9,y:2.4,w:11.5,h:3.8,fontSize:16,color:T.tx,border:{color:T.ac,pt:1},fill:T.bg,margin:5});
       const m = half && S.media.find(x => x.id === s.image);
       if (m) { const k = Math.min(5.6 / m.w, 5.5 / m.h); o.addImage({data:m.src, x:7.1, y:1, w:m.w * k, h:m.h * k}); }
       if (s.notes) o.addNotes(s.notes);
@@ -1179,11 +1181,11 @@ function renderEditor(d) {
   $('#etools').innerHTML = btn('sadd','plus','Add slide') + btn('sdupe','copy','Duplicate slide') + btn('sup','up','Move earlier') + btn('sdown','down','Move later') + btn('replay','play','Replay motion') + btn('sdel','trash','Delete slide');
   $('#insp').innerHTML = sel('layout','Layout',Object.entries(LAYOUTS),s.layout) + area('title','Title',s.title) + area('subtitle','Subtitle',s.subtitle) + area('bullets','Bullets, one per line',s.bullets.join('\n'))
     + (s.layout === 'stat' ? area('value','Key number',s.stat.value) + area('label','Number label',s.stat.label) : '')
-    + (s.layout === 'chart' ? area('chart','Chart data, one "Label: value" per line',s.chart.map(c => `${c.label}: ${c.value}`).join('\n')) : '')
+    + (s.layout === 'chart' ? '<button class="btn pri" data-act="dataStudio">Open Chart & Data Studio</button>' : '')
     + sel('image','Picture',[['','None'],...S.media.map(m => [m.id, m.name])],s.image)
     + '<div class="acts"><button class="btn sm" data-act="ssearch">Search internet images</button><button class="btn sm" data-act="sai">Generate AI image</button><button class="btn sm" data-act="supload">Upload picture</button></div>'
     + (s.layout === 'columns' ? area('columnsJson','Columns (JSON)',JSON.stringify(s.columns||[],null,2)) : '')
-    + (s.layout === 'table' ? area('tableJson','Table (JSON)',JSON.stringify(s.table||{headers:[],rows:[]},null,2)) : '')
+    + (s.layout === 'table' ? '<button class="btn pri" data-act="dataStudio">Open Table & Data Studio</button>' : '')
     + sel('font','Slide font',['Bricolage Grotesque','Poppins','Georgia','Arial','DM Sans','Verdana'],s.font||'Bricolage Grotesque')
     + sel('transition','Transition',['fade','slide','zoom','dissolve'],s.transition||'fade')
     + '<h3>Motion</h3>' + ['title','body','visual'].map(k => sel('anim.' + k, k[0].toUpperCase() + k.slice(1), Object.entries(ANIMS), s.anim[k])).join('') + '<button class="btn sm" data-act="auto">Auto-pick motion</button>' + area('notes','Speaker notes',s.notes);
@@ -1216,6 +1218,7 @@ async function act(a, id, el) {
   if (a === 'openSide') { $('#side').classList.add('open'); $('#scrim').hidden = false; }
   else if (a === 'closeSide') closeSide();
   else if (a === 'home') go('home');
+  else if (a === 'dataStudio') { openDataStudio(); return; }
   else if (a === 'themeAdd') { themeAdd(); }
   else if (a === 'themeEdit') { S.themeDraft = {...S.customThemes[id], id}; save(); render(); }
   else if (a === 'themeNew') { S.themeDraft = themeDefaults(); save(); render(); }
@@ -1393,6 +1396,89 @@ window.hsShowOnboarding=function(){
  draw();
 };
 })();
+</script>
+
+
+<style>
+.ds-chart{height:24cqw;display:flex;align-items:center;gap:3cqw;min-height:0}
+.ds-pie{width:23cqw;height:23cqw;border-radius:50%;flex:none;display:grid;place-items:center}
+.ds-hole{width:48%;height:48%;border-radius:50%;background:var(--sb)}
+.ds-legend{display:grid;gap:.7cqw;font-size:1.65cqw;flex:1}
+.ds-dot{display:inline-block;width:1cqw;height:1cqw;border-radius:50%;margin-right:.6cqw}
+.ds-bars{width:100%;height:100%;display:flex;gap:1.2cqw;align-items:stretch}
+.ds-bar{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:end;align-items:center;font-size:1.5cqw;gap:.35cqw}
+.ds-bar i{display:block;width:75%;border-radius:.6cqw .6cqw 0 0}
+.ds-horizontal{width:100%;display:grid;gap:.6cqw;font-size:1.5cqw}
+.ds-hrow{display:grid;grid-template-columns:20% 1fr 10%;gap:1cqw;align-items:center}
+.ds-hrow i{display:block;height:1.6cqw;border-radius:.4cqw}
+#ds-dialog{width:min(850px,96vw);max-height:92vh}
+#ds-dialog .ds-grid{display:grid;gap:8px;margin:12px 0}
+#ds-dialog .ds-row{display:flex;gap:8px;align-items:center}
+#ds-dialog .ds-row input{min-width:0}
+#ds-dialog .ds-scroll{overflow:auto;max-height:36vh}
+#ds-dialog .ds-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#ds-dialog .ds-insight{padding:12px;border:1px solid var(--ln);border-radius:10px;margin:12px 0}
+#ds-dialog .ds-preview{overflow:hidden;border-radius:12px;margin:12px 0}
+</style>
+<dialog id="ds-dialog">
+<h2>Advanced Data & Charts Studio</h2>
+<p>Edit your data, preview the chart and apply it to this slide.</p>
+<label class="fld"><span>Visualization</span><select class="in" id="ds-type">
+<option value="bar">Vertical bar graph</option><option value="horizontal">Horizontal bar graph</option><option value="pie">Pie chart</option><option value="doughnut">Doughnut chart</option><option value="table">Table</option></select></label>
+<div class="ds-tools"><button class="btn sm" id="ds-add">Add row</button><button class="btn sm" id="ds-remove">Remove last row</button><button class="btn sm" id="ds-col">Add column</button><button class="btn sm" id="ds-delcol">Remove last column</button></div>
+<div class="ds-scroll"><div id="ds-grid" class="ds-grid"></div></div>
+<label class="fld"><span>Paste CSV (label,value or table rows)</span><textarea class="in" id="ds-csv" placeholder="Category,Value&#10;A,25&#10;B,75"></textarea></label>
+<button class="btn sm" id="ds-import">Import pasted CSV</button>
+<div id="ds-insight" class="ds-insight"></div>
+<div id="ds-preview" class="ds-preview"></div>
+<div class="dfoot"><button class="btn" id="ds-cancel">Cancel</button><button class="btn pri" id="ds-apply">Apply to slide</button></div>
+</dialog>
+<script>
+const dsColors=['#8B5CF6','#38BDF8','#F59E0B','#34D399','#F472B6','#818CF8','#FB7185','#94A3B8'];
+function dataChart(s){
+ const a=(s.chart||[]).slice(0,8), max=Math.max(1,...a.map(c=>Number(c.value)||0)), total=a.reduce((t,c)=>t+(Number(c.value)||0),0);
+ const color=i=>dsColors[i%dsColors.length];
+ if(['pie','doughnut'].includes(s.chartType)){
+  let pos=0;const stops=a.map((c,i)=>{let start=pos;pos+=total?100*c.value/total:0;return `${color(i)} ${start}% ${pos}%`});
+  return `<div class="ds-chart" data-p="visual"><div class="ds-pie" style="background:${total?'conic-gradient('+stops.join(',')+')':'#888'}">${s.chartType==='doughnut'?'<div class="ds-hole"></div>':''}</div><div class="ds-legend">${a.map((c,i)=>`<div><i class="ds-dot" style="background:${color(i)}"></i>${esc(c.label)} · ${total?(100*c.value/total).toFixed(1):0}%</div>`).join('')}</div></div>`;
+ }
+ if(s.chartType==='horizontal')return `<div class="ds-chart" data-p="visual"><div class="ds-horizontal">${a.map((c,i)=>`<div class="ds-hrow"><span>${esc(c.label)}</span><i style="width:${100*c.value/max}%;background:${color(i)}"></i><b>${esc(c.value)}</b></div>`).join('')}</div></div>`;
+ return `<div class="ds-chart" data-p="visual"><div class="ds-bars">${a.map((c,i)=>`<div class="ds-bar"><b>${esc(c.value)}</b><i style="height:${75*c.value/max}%;background:${color(i)}"></i><span>${esc(c.label)}</span></div>`).join('')}</div></div>`;
+}
+let dsRows=[],dsHeaders=[],dsTarget=null,dsMode='bar';
+const dsEl=id=>document.getElementById('ds-'+id);
+function openDataStudio(){
+ dsTarget=current();dsMode=dsTarget.layout==='table'?'table':dsTarget.chartType||'bar';
+ dsHeaders=dsMode==='table'?(dsTarget.table.headers.length?[...dsTarget.table.headers]:['Category','Value']):['Category','Value'];
+ dsRows=dsMode==='table'?dsTarget.table.rows.map(r=>[...r]):dsTarget.chart.map(c=>[c.label,String(c.value)]);
+ if(!dsRows.length)dsRows=[['A','25'],['B','50'],['C','75']];
+ dsEl('type').value=dsMode;dsEl('csv').value='';dsDraw();dsEl('dialog').showModal();
+}
+function dsDraw(){
+ const grid=dsEl('grid');grid.innerHTML='';
+ function row(vals,header,ri){const line=document.createElement('div');line.className='ds-row';
+ dsHeaders.forEach((_,ci)=>{const input=document.createElement('input');input.className='in';input.value=vals[ci]??'';input.setAttribute('aria-label',header?'Column heading':'Row '+(ri+1)+' column '+(ci+1));input.addEventListener('input',()=>{if(header)dsHeaders[ci]=input.value;else dsRows[ri][ci]=input.value;dsUpdate()});line.append(input)});grid.append(line)}
+ row(dsHeaders,true,0);dsRows.forEach((r,i)=>row(r,false,i));dsUpdate();
+}
+function dsSlide(){
+ if(dsMode==='table')return {...dsTarget,layout:'table',table:{headers:dsHeaders,rows:dsRows},image:''};
+ return {...dsTarget,layout:'chart',chartType:dsMode,image:'',chart:dsRows.map(r=>({label:r[0]||'Item',value:Math.max(0,Number(r[1])||0)}))};
+}
+function dsUpdate(){
+ const vals=dsRows.map(r=>Number(r[1])).filter(v=>Number.isFinite(v)&&v>=0),total=vals.reduce((a,b)=>a+b,0);
+ const hi=vals.length?Math.max(...vals):0,lo=vals.length?Math.min(...vals):0;
+ dsEl('insight').textContent=dsMode==='table'?`${dsRows.length} rows · ${dsHeaders.length} columns`:`Total: ${total.toLocaleString()} · Average: ${vals.length?(total/vals.length).toFixed(2):0} · Highest: ${hi} · Lowest: ${lo}`;
+ const slide=dsSlide();dsEl('preview').innerHTML=slideHTML(slide,deck(editing).theme);
+}
+dsEl('type').onchange=e=>{dsMode=e.target.value;if(dsMode!=='table'){dsHeaders=dsHeaders.slice(0,2);while(dsHeaders.length<2)dsHeaders.push('Value');dsRows=dsRows.map(r=>r.slice(0,2))}dsDraw()};
+dsEl('add').onclick=()=>{if(dsRows.length<(dsMode==='table'?7:8)){dsRows.push(dsHeaders.map(()=>''));dsDraw()}};
+dsEl('remove').onclick=()=>{if(dsRows.length>1){dsRows.pop();dsDraw()}};
+dsEl('col').onclick=()=>{if(dsMode==='table'&&dsHeaders.length<5){dsHeaders.push('Column '+(dsHeaders.length+1));dsRows.forEach(r=>r.push(''));dsDraw()}};
+dsEl('delcol').onclick=()=>{if(dsMode==='table'&&dsHeaders.length>1){dsHeaders.pop();dsRows.forEach(r=>r.pop());dsDraw()}};
+function dsParseCSV(t){let rows=[],r=[],v='',q=false;for(let i=0;i<t.length;i++){let c=t[i];if(c==='"'){if(q&&t[i+1]==='"'){v+='"';i++}else q=!q}else if(c===','&&!q){r.push(v);v=''}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&t[i+1]==='\n')i++;r.push(v);if(r.some(x=>x.trim()))rows.push(r);r=[];v=''}else v+=c}r.push(v);if(r.some(x=>x.trim()))rows.push(r);return rows}
+dsEl('import').onclick=()=>{const rows=dsParseCSV(dsEl('csv').value);if(!rows.length)return;const n=dsMode==='table'?5:2;dsHeaders=rows.shift().slice(0,n);while(dsHeaders.length<2&&dsMode!=='table')dsHeaders.push('Value');dsRows=rows.slice(0,dsMode==='table'?7:8).map(r=>r.slice(0,dsHeaders.length));if(!dsRows.length)dsRows=[dsHeaders.map(()=>'')];dsDraw()};
+dsEl('cancel').onclick=()=>dsEl('dialog').close();
+dsEl('apply').onclick=()=>{const v=dsSlide();dsTarget.layout=v.layout;dsTarget.image='';if(v.layout==='table')dsTarget.table=v.table;else{dsTarget.chart=v.chart;dsTarget.chartType=v.chartType}touch(deck(editing));dsEl('dialog').close();render()};
 </script>
 
 </body>
