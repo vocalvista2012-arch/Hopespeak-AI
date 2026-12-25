@@ -677,26 +677,59 @@ function chatComposer(initial = '', inline = null) {
   model.innerHTML = `<button type="button" class="btn hs-model-pick" aria-haspopup="dialog">⚡ Spark 1.0 ▾</button>`;
   const modelButton = $('.hs-model-pick',model);
   let selectedSpark = '1.0';
-  modelButton.onclick = async () => {
+  modelButton.setAttribute('aria-label','Choose Spark model');
+  modelButton.onclick = () => {
     const picker = document.createElement('dialog');
-    picker.className = 'hs-spark-picker';
-    picker.innerHTML = `<h2>Choose a Spark model</h2><p class="mu">Select a model for your presentation.</p>
-      <div class="hs-spark-options"><button type="button" class="btn" data-spark="1.0">Spark 1.0 · Free</button>
-      <button type="button" class="btn" data-spark="2.0">Spark 2.0 · Free</button>
-      <button type="button" class="btn" data-spark="3.0">Spark 3.0 Pro · 🔒 Premium</button></div>
-      <p class="mu hs-spark-note" role="status"></p><button type="button" class="btn hs-spark-close">Close</button>`;
+    picker.className = 'hs-spark-picker hs-slider-picker';
+    picker.setAttribute('aria-label','Choose Spark model');
+    picker.innerHTML = `
+      <style>
+        .hs-slider-picker{box-sizing:border-box;width:min(370px,calc(100vw - 32px));max-width:370px;padding:22px;border:1px solid #8885;border-radius:24px;background:var(--panel,#20212a);color:var(--text,#f5f5fa);box-shadow:0 14px 45px #0004}
+        .hs-slider-picker::backdrop{background:#0005;backdrop-filter:blur(3px)}
+        .hs-slider-picker h2{font-size:20px;margin:0 0 8px}
+        .hs-slider-picker .hs-preview{font-size:16px;font-weight:600;text-align:center;margin:18px 0 8px;color:#a78bfa}
+        .hs-slider-picker input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:32px;border-radius:30px;background:linear-gradient(90deg,#2865e8,#a04df5);cursor:pointer;margin:12px 0}
+        .hs-slider-picker input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:34px;height:34px;background:white;border:1px solid #ddd;border-radius:50%;box-shadow:0 2px 8px #0004}
+        .hs-slider-picker input[type=range]::-moz-range-thumb{width:32px;height:32px;background:white;border:1px solid #ddd;border-radius:50%}
+        .hs-slider-picker .hs-ticks{display:flex;justify-content:space-between;gap:4px}
+        .hs-slider-picker .hs-ticks button{border:0;background:transparent;color:inherit;font-size:12px;cursor:pointer;padding:5px}
+        .hs-slider-picker .hs-spark-note{font-size:14px;min-height:22px}
+        .hs-slider-picker .hs-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+        .hs-slider-picker .hs-apply{background:linear-gradient(100deg,#2865e8,#a04df5);color:white;border:0;border-radius:20px;padding:9px 18px;cursor:pointer}
+      </style>
+      <h2>⚡ Spark models</h2><p class="mu">Choose your presentation model.</p>
+      <div class="hs-preview" aria-live="polite"></div>
+      <input class="hs-range" type="range" min="0" max="2" step="1" aria-label="Spark model">
+      <div class="hs-ticks"><button type="button" data-index="0">1.0 Free</button><button type="button" data-index="1">2.0 Free</button><button type="button" data-index="2">3.0 Pro 🔒</button></div>
+      <p class="hs-spark-note" role="status"></p>
+      <div class="hs-actions"><button type="button" class="btn hs-spark-close">Close</button><button type="button" class="hs-apply">Select</button></div>`;
     document.body.append(picker);
-    $('.hs-spark-close',picker).onclick = () => picker.close();
-    picker.querySelectorAll('[data-spark]').forEach(b => b.onclick = () => {
-      const value = b.dataset.spark;
-      if (value === '3.0') {
-        $('.hs-spark-note',picker).textContent = 'To use Spark 3.0 Pro, please purchase a premium subscription.';
-        return;
-      }
-      selectedSpark = value;
-      modelButton.textContent = '⚡ Spark '+value+' ▾';
-      picker.close();
+    const range = $('.hs-range',picker);
+    const preview = $('.hs-preview',picker);
+    const note = $('.hs-spark-note',picker);
+    const apply = $('.hs-apply',picker);
+    const names = ['Spark 1.0 · Free','Spark 2.0 · Free','Spark 3.0 Pro · Premium'];
+    range.value = selectedSpark === '2.0' ? '1' : '0';
+    function updatePreview() {
+      const i = Number(range.value);
+      preview.textContent = names[i];
+      range.setAttribute('aria-valuetext',names[i]);
+      note.textContent = i === 2 ? 'To use Spark 3.0 Pro, please purchase a premium subscription.' : 'Free model';
+      apply.textContent = i === 2 ? 'Premium required' : 'Select';
+    }
+    range.oninput = updatePreview;
+    picker.querySelectorAll('[data-index]').forEach(b => b.onclick = () => {
+      range.value = b.dataset.index; updatePreview();
     });
+    $('.hs-spark-close',picker).onclick = () => picker.close();
+    apply.onclick = () => {
+      const i = Number(range.value);
+      if (i === 2) { updatePreview(); return; }
+      selectedSpark = i === 1 ? '2.0' : '1.0';
+      modelButton.textContent = '⚡ Spark '+selectedSpark+' ▾';
+      picker.close();
+    };
+    updatePreview();
     picker.addEventListener('close',()=>picker.remove(),{once:true});
     picker.showModal();
   };
