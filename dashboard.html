@@ -570,6 +570,7 @@ function normSlide(x) {
     chart:(Array.isArray(x.chart) ? x.chart : []).slice(0, 8).map(c => ({label:str(c?.label, 40), value:Math.max(0, Number(c?.value) || 0)})),
     chartType:['bar','horizontal','pie','doughnut','line'].includes(x.chartType)?x.chartType:'bar',
     image:str(x.image, 40), notes:str(x.notes, 4000),
+    smartShape:['auto','none','circle','hexagon','triangle','diamond','chevron','pentagon','wave','arc','ring','parallelogram'].includes(x.smartShape)?x.smartShape:'auto',
     imageQuery:str(x.imageQuery, 180), imageSource:str(x.imageSource, 20), needsImage:!!x.needsImage,
     columns:(Array.isArray(x.columns) ? x.columns : []).slice(0,3).map(c=>({heading:str(c?.heading,80),text:str(c?.text,350)})),
     table:{headers:(Array.isArray(x.table?.headers)?x.table.headers:[]).slice(0,5).map(v=>str(v,70)), rows:(Array.isArray(x.table?.rows)?x.table.rows:[]).slice(0,7).filter(Array.isArray).map(r=>r.slice(0,5).map(v=>str(v,100)))},
@@ -623,6 +624,37 @@ function mindHTML(s){
  const boxes=g.nodes.map(n=>{const lines=[];let line='';for(const word of String(n.label||'').split(/\s+/)){if(line && (line+' '+word).length> (n.kind==='child'?27:19)){lines.push(line);line=word;}else line+=(line?' ':'')+word;}if(line)lines.push(line);const shown=lines.slice(0,n.kind==='child'?2:3), size=n.kind==='child'?13:16;return `<g><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12" fill="${colors[n.color]}" fill-opacity="${n.kind==='child'?0.85:0.95}" stroke="${colors[n.color]}"/><text x="${n.x+n.w/2}" y="${n.y+n.h/2-(shown.length-1)*size*.55}" text-anchor="middle" dominant-baseline="middle" fill="#ffffff" font-size="${size}" font-weight="600">${shown.map((l,i)=>`<tspan x="${n.x+n.w/2}" dy="${i?size*1.1:0}">${esc(l)}</tspan>`).join('')}</text></g>`}).join('');
  return `<div data-p="visual" style="width:100%;height:25cqw"><svg viewBox="0 0 1000 360" style="width:100%;height:100%;overflow:visible" role="img" aria-label="Mind map">${lines}${boxes}</svg></div>`;
 }
+/* ===== SPARK SMART SHAPES =====
+   Decorative accents are restricted to the title/closing corner, away from body content.
+   AI may choose a shape or none; older decks use a deterministic topic-based fallback. */
+const SPARK_SHAPES = {
+  circle:{ppt:'ellipse',svg:'<circle cx="50" cy="50" r="43"/>'},
+  hexagon:{ppt:'hexagon',svg:'<polygon points="25,7 75,7 98,50 75,93 25,93 2,50"/>'},
+  triangle:{ppt:'triangle',svg:'<polygon points="50,5 97,94 3,94"/>'},
+  diamond:{ppt:'diamond',svg:'<polygon points="50,3 97,50 50,97 3,50"/>'},
+  chevron:{ppt:'chevron',svg:'<polygon points="3,8 58,8 97,50 58,92 3,92 42,50"/>'},
+  pentagon:{ppt:'pentagon',svg:'<polygon points="50,3 97,38 79,94 21,94 3,38"/>'},
+  wave:{ppt:'wave',svg:'<path d="M3 23 C30 0 38 44 64 23 S91 10 97 15 L97 77 C72 98 60 58 36 77 S9 91 3 85 Z"/>'},
+  arc:{ppt:'arc',svg:'<path d="M10 75 A45 45 0 1 1 90 75" fill="none" stroke="currentColor" stroke-width="10"/>'},
+  ring:{ppt:'donut',svg:'<path fill-rule="evenodd" d="M50 5a45 45 0 1 0 0 90a45 45 0 1 0 0-90 M50 25a25 25 0 1 1 0 50a25 25 0 1 1 0-50"/>'},
+  parallelogram:{ppt:'parallelogram',svg:'<polygon points="24,10 98,10 76,90 2,90"/>'}
+};
+function sparkShape(s) {
+  if (!['title','closing'].includes(s.layout)) return 'none';
+  if (s.smartShape && s.smartShape !== 'auto') return SPARK_SHAPES[s.smartShape] ? s.smartShape : 'none';
+  const t=(s.title+' '+s.subtitle).toLowerCase();
+  if (/technology|digital|engineering|science|network| ai\\b/.test(t)) return 'hexagon';
+  if (/growth|future|progress|success|strategy/.test(t)) return 'chevron';
+  if (/ocean|water|nature|climate|environment/.test(t)) return 'wave';
+  if (/finance|business|company|corporate|professional/.test(t)) return 'parallelogram';
+  if (/education|learning|history|culture/.test(t)) return 'ring';
+  return 'circle';
+}
+function sparkArt(s) {
+  const shape=sparkShape(s);
+  if(shape==='none') return '';
+  return `<svg class="spark-art" data-p="visual" viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;right:1.5%;bottom:3%;width:23%;height:41%;color:var(--sa);fill:var(--sa);opacity:.28;pointer-events:none">${SPARK_SHAPES[shape].svg}</svg>`;
+}
 function slideHTML(s, theme) {
   const t = THEMES[theme] || THEMES.midnight, m = S.media.find(x => x.id === s.image);
   const T = `<div class="s-t" data-p="title">${esc(s.title)}</div>`;
@@ -630,7 +662,7 @@ function slideHTML(s, theme) {
   const ul = s.bullets.length ? `<ul class="s-b" data-p="body">${s.bullets.map(b => `<li><span>${esc(b)}</span></li>`).join('')}</ul>` : '';
   const pic = `<div class="pic" data-p="visual">${m ? `<img src="${esc(m.src)}" alt="${esc(m.name)}">` : ''}</div>`;
   let inner, cls = s.layout;
-  if (s.layout === 'title' || s.layout === 'closing') { cls = 'big'; inner = `<div class="si">${T}${sub}${ul}</div><div class="art" data-p="visual"></div>`; }
+  if (s.layout === 'title' || s.layout === 'closing') { cls = 'big'; inner = `<div class="si">${T}${sub}${ul}</div>${sparkArt(s)}`; }
   else if (s.layout === 'image') inner = `<div class="si split"><div>${T}${sub}${ul}</div>${pic}</div>`;
   else if (s.layout === 'stat') inner = `<div class="si">${T}<div data-p="visual"><div class="num">${esc(s.stat.value)}</div></div><div class="s-s" data-p="body">${esc(s.stat.label)}</div>${ul}</div>`;
   else if (s.layout === 'mindmap') { inner = `<div class="si">${T}${sub}${mindHTML(s)}</div>`; }
@@ -713,7 +745,7 @@ async function callAI(payload) {
   genAbort = new AbortController(); const timer = setTimeout(() => genAbort.abort(new Error('The AI service took too long.')), 120000);
   try {
     const token = await clerk.session.getToken();
-    const r = await fetch(HOPESPARK_API_URL, {method:'POST', signal:genAbort.signal, headers:{'Content-Type':'application/json', Authorization:`Bearer ${token}`}, body:JSON.stringify({...payload, instruction:'Understand the topic and create an accurate slide-by-slide outline with concise original slide titles and factual content. Automatically select appropriate visual layouts: chart for numeric comparisons (chartType bar or horizontal), parts of a whole (pie or doughnut), or time series (line); table for structured comparisons or nonnumeric data; columns for parallel concepts. Use these where helpful, not on every slide. Return chart as [{label:string,value:number}], chartType, or table:{headers:[string],rows:[[string]]}. Include units, dates, source and limitations in subtitle or notes. Never invent statistics or sources; if reliable numeric data is unavailable use a qualitative table or columns instead. Include a short data interpretation in subtitle or notes. Do not copy the user prompt into slide text. For conceptual relationships, topic breakdowns or summaries, use layout mindmap when helpful. Return mindmap:{center:string,branches:[{label:string,children:[string]}]} with 2 to 6 distinct branches and up to 3 short children each. Use mindmap only when relationships benefit from it; otherwise choose the appropriate existing layout. Do not repeat the same idea across branches. Return the expected slides JSON.'})});
+    const r = await fetch(HOPESPARK_API_URL, {method:'POST', signal:genAbort.signal, headers:{'Content-Type':'application/json', Authorization:`Bearer ${token}`}, body:JSON.stringify({...payload, instruction:'Understand the topic and create an accurate slide-by-slide outline with concise original slide titles and factual content. Automatically select appropriate visual layouts: chart for numeric comparisons (chartType bar or horizontal), parts of a whole (pie or doughnut), or time series (line); table for structured comparisons or nonnumeric data; columns for parallel concepts. Use these where helpful, not on every slide. Return chart as [{label:string,value:number}], chartType, or table:{headers:[string],rows:[[string]]}. Include units, dates, source and limitations in subtitle or notes. Never invent statistics or sources; if reliable numeric data is unavailable use a qualitative table or columns instead. Include a short data interpretation in subtitle or notes. Do not copy the user prompt into slide text. For conceptual relationships, topic breakdowns or summaries, use layout mindmap when helpful. Return mindmap:{center:string,branches:[{label:string,children:[string]}]} with 2 to 6 distinct branches and up to 3 short children each. Use mindmap only when relationships benefit from it; otherwise choose the appropriate existing layout. Do not repeat the same idea across branches. For title and closing slides, optionally return smartShape: one of none, circle, hexagon, triangle, diamond, chevron, pentagon, wave, arc, ring, parallelogram. Choose a subtle decorative shape only if it suits the topic and layout; use none for minimal slides. Do not add shapes to every slide. Return the expected slides JSON.'})});
     const data = await r.json().catch(() => null);
     if (!r.ok) throw new Error(str(data?.error, 200) || `The AI service returned an error (${r.status}).`);
     if (!Array.isArray(data?.slides) || !data.slides.length) throw new Error('The AI service returned no slides.');
@@ -1099,6 +1131,11 @@ async function exportPptx(d) {
     const P = new PptxGenJS(), T = THEMES[d.theme]; P.layout = 'LAYOUT_WIDE'; P.title = d.title; P.author = 'HopeSpark AI';
     for (const s of d.slides) {
       const o = P.addSlide(), big = ['title','closing'].includes(s.layout) && !s.image, half = !!s.image && !['chart','table','columns','mindmap'].includes(s.layout), w = half ? 5.9 : 11.5; o.background = {color:T.bg};
+      const accentShape=sparkShape(s);
+      if(accentShape!=='none') {
+        const type=P.ShapeType[SPARK_SHAPES[accentShape].ppt];
+        if(type) o.addShape(type,{x:10.1,y:4.25,w:2.85,h:2.95,rotate:0,fill:{color:T.ac,transparency:72},line:{color:T.ac,transparency:72}});
+      }
       const text = (v, x) => v && o.addText(v, {x:.9, w, color:T.tx, fontFace:s.font || 'Arial', valign:'top', margin:0, fit:'shrink', ...x});
       text(s.title, big ? {y:2.2, h:1.7, fontSize:42, bold:true, valign:'bottom'} : s.layout === 'quote' ? {y:1.6, h:3, fontSize:32, valign:'middle'} : {y:.6, h:1.1, fontSize:30, bold:true});
       const sub = s.layout === 'stat' ? s.stat.label : s.subtitle;
