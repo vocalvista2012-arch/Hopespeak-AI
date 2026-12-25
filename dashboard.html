@@ -409,6 +409,17 @@ html[data-appearance="light"] #hs-onboard .hs-kicker{color:#6541a8}
 #spark-live-agent{position:fixed;right:14px;bottom:14px;width:min(340px,calc(100vw - 28px));max-height:55vh;overflow:auto;z-index:9999;background:#182235;color:#f1f5f9;border:1px solid #475569;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0005;font:14px system-ui,sans-serif}
 #spark-live-agent .sla-head{display:flex;align-items:center;justify-content:space-between;gap:10px}#spark-live-agent .sla-status{margin:12px 0;color:#93c5fd}#spark-live-agent progress{width:100%;accent-color:#60a5fa}#spark-live-agent .sla-log{padding-left:22px;max-height:190px;overflow:auto}#spark-live-agent li{margin:6px 0;color:#dbeafe}
 </style>
+
+<style>
+.spark-typing{display:inline-flex;align-items:center;gap:4px;margin-left:8px;vertical-align:middle;height:16px}
+.spark-typing[hidden]{display:none!important}
+.spark-typing i{width:7px;height:7px;border-radius:50%;background:#a78bfa;animation:sparkTypingBounce 1.1s ease-in-out infinite}
+.spark-typing i:nth-child(2){animation-delay:.16s}
+.spark-typing i:nth-child(3){animation-delay:.32s}
+.sla-typing{display:flex;margin:4px 0 10px 2px}
+@keyframes sparkTypingBounce{0%,65%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-5px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.spark-typing i{animation:none;opacity:.8}}
+</style>
 </head>
 <body>
 <div id="boot" role="status"><div>
@@ -441,7 +452,7 @@ html[data-appearance="light"] #hs-onboard .hs-kicker{color:#6541a8}
   <button class="ib" data-act="pprev" aria-label="Previous slide">←</button><span id="pcount"></span>
   <button class="ib" data-act="pnext" aria-label="Next slide">→</button><button class="ib" data-act="pclose" aria-label="Exit presentation">×</button>
 </div></div>
-<div id="busy" hidden role="status"><div><div class="orb"></div><p>Writing your presentation. This can take a minute.</p><button class="btn" data-act="cancelGen">Cancel</button></div></div>
+<div id="busy" hidden role="status"><div><div class="orb"></div><p>Writing your presentation<span class="spark-typing" aria-hidden="true"><i></i><i></i><i></i></span></p><small>Preparing your AI outline…</small><button class="btn" data-act="cancelGen">Cancel</button></div></div>
 <div id="menu" hidden></div>
 <dialog id="dlg"></dialog>
 <div id="toasts" aria-live="polite"></div>
@@ -966,7 +977,7 @@ async function generate(prompt = '', supplied = null) {
     const panel = document.createElement('aside');
     panel.id = 'spark-live-agent';
     panel.setAttribute('aria-label','Spark Live Agent');
-    panel.innerHTML = `<div class="sla-head"><strong>✦ Spark Live Agent</strong><button class="btn sm" data-act="cancelGen">Stop</button></div><div class="sla-status" role="status">Preparing slides…</div><progress max="${data.slides.length}" value="0"></progress><ol class="sla-log"></ol>`;
+    panel.innerHTML = `<div class="sla-head"><strong>✦ Spark Live Agent</strong><button class="btn sm" data-act="cancelGen">Stop</button></div><div class="sla-status" role="status">Preparing slides…</div><span class="spark-typing sla-typing" aria-label="AI is working"><i></i><i></i><i></i></span><progress max="${data.slides.length}" value="0"></progress><ol class="sla-log"></ol>`;
     document.body.appendChild(panel);
     const log = (message) => { const li=document.createElement('li'); li.textContent=message; $('.sla-log',panel).appendChild(li); };
     const status = message => { $('.sla-status',panel).textContent=message; };
@@ -995,7 +1006,9 @@ async function generate(prompt = '', supplied = null) {
         await new Promise(resolve=>setTimeout(resolve,60));
       }
       status(signal?.aborted ? 'Generation stopped. Existing slides are saved.' : 'Presentation ready!');
+      $('.sla-typing',panel).hidden=true;
     } finally {
+      $('.sla-typing',panel).hidden=true;
       const stop=$('[data-act="cancelGen"]',panel); stop.dataset.act=''; stop.textContent='Close'; stop.onclick=()=>panel.remove();
       save();
     }
@@ -1607,6 +1620,41 @@ function dsParseCSV(t){let rows=[],r=[],v='',q=false;for(let i=0;i<t.length;i++)
 dsEl('import').onclick=()=>{const rows=dsParseCSV(dsEl('csv').value);if(!rows.length)return;const n=dsMode==='table'?5:2;dsHeaders=rows.shift().slice(0,n);while(dsHeaders.length<2&&dsMode!=='table')dsHeaders.push('Value');dsRows=rows.slice(0,dsMode==='table'?7:8).map(r=>r.slice(0,dsHeaders.length));if(!dsRows.length)dsRows=[dsHeaders.map(()=>'')];dsDraw()};
 dsEl('cancel').onclick=()=>dsEl('dialog').close();
 dsEl('apply').onclick=()=>{const v=dsSlide();dsTarget.layout=v.layout;dsTarget.image='';if(v.layout==='table')dsTarget.table=v.table;else{dsTarget.chart=v.chart;dsTarget.chartType=v.chartType}touch(deck(editing));dsEl('dialog').close();render()};
+</script>
+
+<script>
+/* Spark Getting Started — editor onboarding checklist */
+(() => {
+ const items=['Create your first presentation','Add a slide','Drag to reorder slides','Add charts, diagrams and embeds','Change the theme','Edit with AI','Try presenting','Share and export'];
+ const key=()=> 'hs-get-started-v1-'+(typeof user!=='undefined' && user?.id || 'local');
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key())||'{}')}catch{return {}}};
+ const write=v=>{try{localStorage.setItem(key(),JSON.stringify(v))}catch{}};
+ const mark=i=>{const v=read();v[i]=true;write(v);draw()};
+ const style=document.createElement('style');style.textContent=`
+ #spark-start{position:fixed;right:18px;bottom:18px;z-index:80;width:min(310px,calc(100vw - 32px));background:#fff;color:#18243a;border:1px solid #dedee8;border-radius:16px;box-shadow:0 8px 32px #17133226;font:14px/1.4 system-ui,sans-serif;padding:14px;box-sizing:border-box}#spark-start[hidden]{display:none}#spark-start .sg-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}#spark-start .sg-count{font-size:12px;color:#777;font-weight:400}#spark-start button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;text-align:left}#spark-start .sg-toggle{margin-left:auto;font-size:21px;padding:0 5px}#spark-start .sg-track{height:7px;border-radius:10px;background:#e9e6f0;margin:10px 0;overflow:hidden}#spark-start .sg-fill{height:100%;background:#8055ed;border-radius:10px;transition:width .25s}#spark-start .sg-item{display:flex;align-items:center;gap:9px;width:100%;padding:5px 2px;border-radius:5px}#spark-start .sg-item:hover{background:#f0ebff}#spark-start .sg-mark{width:16px;height:16px;flex:none;border:1.5px solid #777;border-radius:3px;display:grid;place-items:center;font-size:12px}#spark-start .sg-done{color:#777;text-decoration:line-through}#spark-start .sg-done .sg-mark{background:#7951d8;color:white;border-color:#7951d8}#spark-start .sg-tip{font-size:12px;color:#675a83;margin:6px 0 0}#ethumbs .et[draggable=true]{cursor:grab}#ethumbs .et.sg-drag{opacity:.45}`;document.head.append(style);
+ const panel=document.createElement('aside');panel.id='spark-start';panel.hidden=true;panel.setAttribute('aria-label','Getting started');document.body.append(panel);
+ function draw(){const v=read();const n=items.filter((_,i)=>v[i]).length;const collapsed=!!v.collapsed;panel.innerHTML=`<div class="sg-head">Get started <span class="sg-count">${n}/8 completed</span><button class="sg-toggle" aria-label="${collapsed?'Expand':'Collapse'} checklist" aria-expanded="${!collapsed}">${collapsed?'+':'−'}</button></div><div class="sg-track" role="progressbar" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="8"><div class="sg-fill" style="width:${n/8*100}%"></div></div>${collapsed?'':items.map((s,i)=>`<button class="sg-item ${v[i]?'sg-done':''}" data-sg="${i}"><span class="sg-mark">${v[i]?'✓':''}</span>${s}</button>`).join('')}${!collapsed&&n===8?'<p class="sg-tip">All steps completed!</p>':''}<div class="sg-tip" id="sg-tip" role="status"></div>`;
+ panel.querySelector('.sg-toggle').onclick=()=>{v.collapsed=!v.collapsed;write(v);draw()};
+ panel.querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sg;const tip=panel.querySelector('#sg-tip');const click=sel=>{const el=document.querySelector(sel);if(el)el.click();else tip.textContent='Open the relevant editor tool to continue.'};
+ if(i===0)tip.textContent='Your presentation is already created.';
+ if(i===1)click('#etools [data-act="sadd"]');
+ if(i===2)tip.textContent='Drag a slide thumbnail to another position in the left sidebar.';
+ if(i===3){const el=document.querySelector('#insp [data-act="dataStudio"]');if(el)el.click();else tip.textContent='Choose Chart, Table or Mind map in the slide Layout menu.';}
+ if(i===4){const el=document.querySelector('#etheme');el?.focus();tip.textContent='Choose a theme from the top toolbar.';}
+ if(i===5)tip.textContent='Use the AI generation tool to create a presentation. AI slide editing is not available in this checklist yet.';
+ if(i===6)click('#etop [data-act="play"]');
+ if(i===7)click('#etop [data-act="pptx"]');
+ });}
+ const original=renderEditor;renderEditor=function(d){const result=original(d);panel.hidden=false;mark(0);document.querySelectorAll('#ethumbs .et').forEach((el,i)=>{el.draggable=true;el.dataset.sgIndex=i});return result};
+ const originalRender=render;render=function(){const result=originalRender();panel.hidden=!document.querySelector('#editor')||document.querySelector('#editor').hidden;return result};
+ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(!a||panel.hidden)return;if(a==='sadd')mark(1);if(a==='dataStudio')mark(3);if(a==='play')mark(6);if(a==='pptx'||a==='share')mark(7)});
+ document.addEventListener('change',e=>{if(e.target.id==='etheme')mark(4)});
+ let from=null;document.addEventListener('dragstart',e=>{const el=e.target.closest('#ethumbs .et');if(!el)return;from=+el.dataset.sgIndex;el.classList.add('sg-drag');if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(from))}});
+ document.addEventListener('dragover',e=>{if(from!==null&&e.target.closest('#ethumbs .et'))e.preventDefault()});
+ document.addEventListener('drop',e=>{const el=e.target.closest('#ethumbs .et');if(from===null||!el)return;e.preventDefault();const to=+el.dataset.sgIndex,d=deck(editing);if(d&&from!==to&&d.slides[from]&&d.slides[to]){const selected=d.slides[cur];const [s]=d.slides.splice(from,1);d.slides.splice(to,0,s);cur=d.slides.indexOf(selected);touch(d);render();mark(2)}from=null});
+ document.addEventListener('dragend',()=>{from=null;document.querySelectorAll('.sg-drag').forEach(x=>x.classList.remove('sg-drag'))});
+ draw();
+})();
 </script>
 
 </body>
