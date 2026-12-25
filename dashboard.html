@@ -785,16 +785,16 @@ async function generate(prompt = '', supplied = null) {
     if (!outline) return;
     $('#busy').hidden = false;
     try {
-      let found = 0;
+      let found = 0, imageError = '';
       for (const slide of data.slides) {
         if (genAbort?.signal.aborted) return;
         if (p.imageMode === 'none') continue;
         const query = slide.imageQuery || slide.title;
         if (!query || (p.imageMode === 'auto' && !slide.needsImage && !['image','title'].includes(slide.layout))) continue;
         try { const m = p.imageMode === 'ai' ? await aiPicture(query, genAbort?.signal) : await commonsPicture(query, genAbort?.signal); if(m) { slide.image=m.id; found++; } }
-        catch(e) { if(genAbort?.signal.aborted) return; console.warn('Image unavailable',e); }
+        catch(e) { if(genAbort?.signal.aborted) return; console.warn('Image unavailable',e); imageError = e.message || 'Image request failed'; }
       }
-      if (p.imageMode !== 'none' && !found) toast('No images downloaded. You can search for an image in the slide editor.', {bad:true});
+      if (p.imageMode !== 'none' && !found) toast('No images added. '+(imageError || 'Check image settings.'), {bad:true});
     } finally { $('#busy').hidden=true; }
   }
   const d = addDeck(data); go('edit/' + d.id);
