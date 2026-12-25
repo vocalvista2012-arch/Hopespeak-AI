@@ -219,6 +219,18 @@ dialog p{margin-bottom:16px;color:var(--mu)}
 .hs-chat-dialog .hs-chat-compose .hs-enhance-btn { flex:0 1 auto; margin-left:auto; }
 .hs-chat-dialog .hs-chat-compose button[type="submit"] { flex:0 0 auto; }
 .hs-chat-dialog .hs-model-indicator { margin-top:12px; }
+
+/* Dashboard appearance is independent of the slide palette. */
+html[data-appearance="light"]{color-scheme:light;--bg:#f5f4fb;--panel:rgba(255,255,255,.88);--solid:#fff;--tx:#211b36;--mu:#625b76;--ln:rgba(69,48,110,.17);--p:#7041d9;--p2:#7041d9;--p3:#5930bb;--red:#b91c1c}
+html[data-appearance="light"] body{background:radial-gradient(900px 600px at 85% -10%,#e4d9ff,transparent),var(--bg)}
+html[data-appearance="light"] #side,html[data-appearance="light"] #top,html[data-appearance="light"] #editor,html[data-appearance="light"] #etop,html[data-appearance="light"] #insp,html[data-appearance="light"] dialog,html[data-appearance="light"] #menu,html[data-appearance="light"] .toast{background:#fff;color:var(--tx)}
+html[data-appearance="light"] .in,html[data-appearance="light"] .quick,html[data-appearance="light"] .hs-chat-dialog .hs-chat-compose,html[data-appearance="light"] .hs-chat-dialog textarea{background:#fff;color:var(--tx);border-color:var(--ln)}
+html[data-appearance="light"] .hero{background:linear-gradient(120deg,#eee7ff,#fff);color:var(--tx)}
+html[data-appearance="light"] .hero>p,html[data-appearance="light"] .fld>span{color:var(--mu)}
+html[data-appearance="light"] .nav .on,html[data-appearance="light"] .nav a:hover,html[data-appearance="light"] .nav button:hover,html[data-appearance="light"] .ib:hover{color:#4c1d95}
+html[data-appearance="light"] .empty{background:#fff}html[data-appearance="light"] .btn.pri{color:#fff}
+.ths{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));max-height:340px;overflow:auto;padding:4px}
+
 </style>
 
 <!-- Existing Clerk integration. The publishable key is designed to be public. -->
@@ -375,7 +387,7 @@ dialog p{margin-bottom:16px;color:var(--mu)}
       <div class="srch"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
         <input class="in" id="q" type="search" placeholder="Search presentations" aria-label="Search presentations"><kbd>Ctrl K</kbd></div>
       <button class="btn" data-act="create" aria-label="Create new presentation"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button>
-      <button class="btn pri" data-act="generate" aria-label="Generate with AI"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Generate with AI</span></button>
+
     </header>
     <section id="view"></section>
   </main>
@@ -461,7 +473,7 @@ function idb(mode, fn) {
   });
 }
 let clerk, user, S, saveTimer;
-const fresh = () => ({decks:[], folders:[], media:[], settings:{list:false, sort:'updated', theme:'midnight', tone:'Professional', lang:'English', motion:'cinematic'}});
+const fresh = () => ({decks:[], folders:[], media:[], settings:{list:false, sort:'updated', theme:'midnight', tone:'Professional', lang:'English', motion:'cinematic', appearance:'dark'}});
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('hopespark') : null;
 async function flush() {
   if (!saveTimer) return; clearTimeout(saveTimer); saveTimer = null;
@@ -483,6 +495,11 @@ const THEMES = {
   lilac:{name:'Lilac Light', css:'linear-gradient(135deg,#ffffff,#e9e1ff)', bg:'F6F2FF', tx:'201A3D', ac:'7C3AED', mu:'655E80'},
   paper:{name:'Clean White', css:'#ffffff', bg:'FFFFFF', tx:'171923', ac:'2F5BEA', mu:'5D6473'}
 };
+// Additional slide palettes: each works in the editor, presentation and PowerPoint export.
+const EXTRA_PALETTES = [
+['royal','Royal Blue','101D49','FFFFFF','60A5FA','C4D5F4'],['forest','Forest','102B21','F4FFF6','4ADE80','B8D9C4'],['sunset','Sunset','3D1830','FFF7ED','FB923C','F5C4B0'],['lavender','Lavender','EDE5FF','30204F','8B5CF6','685783'],['mint','Mint','E5FFF5','123B31','059669','426D60'],['sky','Sky Blue','E4F3FF','163251','0284C7','476780'],['rose','Rose','FFE8F0','501E35','DB2777','805267'],['sand','Sand','F6EBD7','49351F','B7791F','78654D'],['slate','Slate','202A38','F8FAFC','94A3B8','CBD5E1'],['teal','Deep Teal','063B40','F0FDFA','2DD4BF','A5D8D2'],['indigo','Indigo','1E1B4B','FFFFFF','818CF8','C7D2FE'],['cherry','Cherry','3D0A18','FFF1F2','FB7185','F4B9C5'],['peach','Peach','FFF0E5','4B291F','EA580C','80594A'],['gold','Black Gold','211A0D','FFF9E8','EAB308','D6C69D'],['ice','Ice','EAFBFF','163A49','0891B2','4B7280'],['plum','Plum','301334','FFF5FF','E879F9','D8B7DA'],['olive','Olive','252D17','FAFFE8','A3E635','CBD5AD'],['coral','Coral','FFF0EB','50241F','E45745','815A54'],['carbon','Carbon','151515','FFFFFF','A3A3A3','D4D4D4'],['cobalt','Cobalt','102A75','FFFFFF','93C5FD','C7D9FF'],['cream','Cream','FFFBEB','422F16','CA8A04','766347'],['berry','Berry','42142E','FFF1F7','F472B6','F0BFD3'],['lagoon','Lagoon','003D52','F0FDFF','22D3EE','A5DCE6'],['sage','Sage','EAF1E5','293B28','56834B','5D7059'],['lilac2','Violet Night','251044','FAF5FF','C084FC','D8B4FE'],['copper','Copper','362016','FFF7ED','D97706','E6C4A8'],['arctic','Arctic','F0F9FF','0C3448','0369A1','456B7E'],['neon','Neon Pulse','160C29','FFFFFF','E879F9','D8B4FE'],['marine','Marine','071E32','F0F9FF','0EA5E9','A8C6DB'],['pastel','Pastel Blue','E8EEFF','26355D','6366F1','5A6687'],['espresso','Espresso','291C18','FFF7ED','D6A574','D6BFB0'],['lime','Lime','F3FCE3','263A12','65A30D','596D42'],['magenta','Magenta','380C35','FFF5FD','F472D0','E9B9E1'],['steel','Steel','E8EEF4','243344','475569','5D6D7E'],['tropical','Tropical','004B43','F0FDFA','FACC15','A7E4D5'],['classic','Classic Navy','F8FAFC','172554','1D4ED8','475569'],['volcano','Volcano','32130D','FFF7ED','F97316','E9BCA8'],['orchid','Orchid','FDF0FF','4A1D58','A21CAF','795285']
+];
+for (const [key,name,bg,tx,ac,mu] of EXTRA_PALETTES) THEMES[key] = {name,bg,tx,ac,mu,css:`linear-gradient(135deg,#${bg},#${bg} 58%,#${ac}55)`};
 const THEME_OPTS = Object.entries(THEMES).map(([k, t]) => [k, t.name]);
 const LAYOUTS = {title:'Title', bullets:'Bullets', image:'Image and text', stat:'Key number', chart:'Bar chart', quote:'Quote', closing:'Closing',columns:'Columns',table:'Table'};
 const ANIMS = {none:'None', fade:'Fade', rise:'Rise', reveal:'Reveal', drift:'Drift', zoom:'Zoom', blur:'Focus', stagger:'One by one', grow:'Grow bars', count:'Count up'};
@@ -970,8 +987,11 @@ function cards(list) {
 }
 const head = (title, extra = '') => `<div class="vh"><div><h1>${esc(title)}</h1></div>${extra}</div>`;
 const tools = () => `<select class="in" data-set="sort" aria-label="Sort by">${opts([['updated','Last edited'],['created','Newest'],['title','Title']], S.settings.sort)}</select><button class="ib" data-act="layout" aria-label="Switch grid or list">${ic(S.settings.list ? 'grid' : 'list')}</button>`;
+function applyAppearance() { const mode = S?.settings?.appearance || 'dark'; document.documentElement.dataset.appearance = mode === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : mode; }
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (S?.settings?.appearance === 'system') applyAppearance(); });
 function render() {
   if (!user) return;
+  applyAppearance();
   const [r = '', id] = route(), live = S.decks.filter(d => !d.deleted);
   const d = r === 'edit' && deck(id);
   $('#editor').hidden = !d; $('#app').hidden = !!d;
@@ -985,7 +1005,7 @@ function render() {
   else if (r === 'folder') h = head(S.folders.find(f => f.id === id)?.name || 'Folder', tools()) + cards(live.filter(x => x.folder === id));
   else if (r === 'media') h = head('Media', '<button class="btn" data-act="upload">Upload images</button>') + (S.media.length ? `<div class="grid">${S.media.map(m => `<div class="card media"><img src="${esc(m.src)}" alt=""><div class="cb"><div><b>${esc(m.name)}</b></div><button class="ib" data-act="delMedia" data-id="${m.id}" aria-label="Delete image">${ic('trash')}</button></div></div>`).join('')}</div>` : '<div class="empty">No images yet.</div>');
   else if (r === 'trash') { const gone = S.decks.filter(x => x.deleted); h = head('Trash') + (gone.length ? `<div class="grid">${gone.map(x => `<div class="card box"><h2>${esc(x.title)}</h2><button class="btn sm" data-act="restore" data-id="${x.id}">Restore</button><button class="btn sm dan" data-act="purge" data-id="${x.id}">Delete forever</button></div>`).join('')}</div>` : '<div class="empty">Trash is empty.</div>'); }
-  else if (r === 'settings') h = head('Settings') + `<div class="sets"><div class="box"><h2>Defaults</h2>${[['theme','Theme',THEME_OPTS],['tone','Writing tone',TONES],['lang','Language',LANGS],['motion','Motion',[['cinematic','Cinematic'],['soft','Soft'],['snappy','Snappy']]]].map(([k, t, l]) => `<label class="fld"><span>${t}</span><select class="in" data-set="${k}">${opts(l, S.settings[k])}</select></label>`).join('')}</div>
+  else if (r === 'settings') h = head('Settings') + `<div class="sets"><div class="box"><h2>Defaults</h2>${[['appearance','Dashboard appearance',[['dark','Dark mode'],['light','Light mode'],['system','System default']]],['theme','Default slide theme',THEME_OPTS],['tone','Writing tone',TONES],['lang','Language',LANGS],['motion','Motion',[['cinematic','Cinematic'],['soft','Soft'],['snappy','Snappy']]]].map(([k, t, l]) => `<label class="fld"><span>${t}</span><select class="in" data-set="${k}">${opts(l, S.settings[k])}</select></label>`).join('')}</div>
     <div class="box"><h2>Your data</h2><p>Saved only in this browser. Download a backup regularly.</p><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="import">Import</button></div>
     <div class="box"><h2>Account</h2><button class="btn" data-act="account">Manage account</button><button class="btn dan" data-act="signout">Log out</button></div></div>`;
   else h = `<div class="hero"><h1>Welcome back, ${esc(user.firstName || 'creator')}</h1><p>What will you present today?</p><div id="home-composer" class="hs-chat-dialog"></div><div class="acts"><button class="btn" data-act="create">Blank presentation</button><button class="btn" data-act="import">Import file</button></div></div>
@@ -1081,7 +1101,13 @@ async function act(a, id, el) {
   else if (a === 'import') importFiles();
   else if (a === 'backup') exportJson('hopespark-backup', {decks:S.decks.filter(x => !x.deleted).map(pack)});
   else if (a === 'account') clerk.openUserProfile();
-  else if (a === 'signout') { await flush(); await clerk.signOut(); location.hash = ''; location.reload(); }
+  else if (a === 'signout') {
+    try {
+      await flush();
+      await clerk.signOut({redirectUrl: new URL('index.html', location.href).href});
+      location.replace(new URL('index.html', location.href).href);
+    } catch (e) { toast('Log out failed. Please try again.', {bad:true}); console.error(e); }
+  }
   else if (a === 'pprev') step(-1); else if (a === 'pnext') step(1); else if (a === 'pclose') stopShow();
   else if (own) {
     const l = own.slides;
@@ -1119,7 +1145,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.f) edit(el);
-  else if (el.dataset.set) { S.settings[el.dataset.set] = el.value; save(); if (el.dataset.set === 'sort') render(); }
+  else if (el.dataset.set) { S.settings[el.dataset.set] = el.value; save(); if (el.dataset.set === 'appearance') applyAppearance(); if (el.dataset.set === 'sort') render(); }
   else if (el.id === 'q') render();
 });
 document.addEventListener('change', e => e.target.dataset.f === 'layout' && render());
@@ -1153,7 +1179,7 @@ async function start() {
       $('#bootmsg').textContent = 'Sign in to continue';
       const box = document.createElement('div'); $('#boot > div').append(box); clerk.mountSignIn(box, {forceRedirectUrl:location.href, signUpForceRedirectUrl:location.href});
     }
-    clerk.addListener(({user:u}) => { if (entered && u === null) location.reload(); else enter(u); });
+    clerk.addListener(({user:u}) => { if (entered && u === null) location.replace(new URL('index.html', location.href).href); else enter(u); });
     enter(clerk.user);
   } catch (e) { fail(e); }
 }
