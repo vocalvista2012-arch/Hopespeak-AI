@@ -523,7 +523,7 @@ function normSlide(x) {
     stat:{value:str(x.stat?.value, 24), label:str(x.stat?.label, 240)},
     chart:(Array.isArray(x.chart) ? x.chart : []).slice(0, 8).map(c => ({label:str(c?.label, 40), value:Math.max(0, Number(c?.value) || 0)})),
     image:str(x.image, 40), notes:str(x.notes, 4000),
-    imageQuery:str(x.imageQuery, 180),
+    imageQuery:str(x.imageQuery, 180), imageSource:str(x.imageSource, 20), needsImage:!!x.needsImage,
     columns:(Array.isArray(x.columns) ? x.columns : []).slice(0,3).map(c=>({heading:str(c?.heading,80),text:str(c?.text,350)})),
     table:{headers:(Array.isArray(x.table?.headers)?x.table.headers:[]).slice(0,5).map(v=>str(v,70)), rows:(Array.isArray(x.table?.rows)?x.table.rows:[]).slice(0,7).filter(Array.isArray).map(r=>r.slice(0,5).map(v=>str(v,100)))},
     font:['Poppins','Georgia','Arial','DM Sans','Bricolage Grotesque','Verdana'].includes(x.font)?x.font:'Bricolage Grotesque',
@@ -645,7 +645,7 @@ function chatComposer(initial = '', inline = null) {
     <div class="hs-chat-compose hs-enhance-compose"><textarea name="prompt" required minlength="3" maxlength="4000" rows="4" placeholder="Ask HopeSpark to create a presentation…">${esc(initial)}</textarea><button class="btn hs-enhance-btn" type="button" id="enhance-prompt" title="Enhance Prompt" aria-label="Enhance Prompt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/></svg><span>Enhance Prompt</span></button><button class="btn pri" type="submit" aria-label="Send prompt">↑</button></div><p id="enhance-status" class="mu" role="status" aria-live="polite" style="font-size:12px;min-height:1em"></p>
     <p class="mu" style="font-size:12px">Enter to send · Shift + Enter for a new line</p>
     <details style="margin-top:12px"><summary>Presentation settings</summary>
-    <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select</option><option value="internet">Images from internet</option><option value="none">No images</option></select></label>
+    <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select</option><option value="internet">Images from internet</option><option value="ai">AI generated images</option><option value="none">No images</option></select></label>
     <fieldset class="ths"><legend>Theme</legend>${Object.entries(THEMES).map(([k,x])=>`<label><input type="radio" name="theme" value="${k}"${k===S.settings.theme?' checked':''}><span style="background:${x.css};color:#${x.tx}">${x.name}</span></label>`).join('')}</fieldset>
     <div class="two"><label class="fld"><span>Slides</span><input class="in" name="slides" type="number" min="3" max="20" value="8" required></label><label class="fld"><span>Tone</span><select class="in" name="tone">${opts(TONES,S.settings.tone)}</select></label></div>
     <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS,S.settings.lang)}</select></label></details>
@@ -791,7 +791,7 @@ async function generate(prompt = '', supplied = null) {
         if (p.imageMode === 'none') continue;
         const query = slide.imageQuery || slide.title;
         if (!query || (p.imageMode === 'auto' && !slide.needsImage && !['image','title'].includes(slide.layout))) continue;
-        try { const m = await commonsPicture(query, genAbort?.signal); if(m) { slide.image=m.id; found++; } }
+        try { const m = p.imageMode === 'ai' ? await aiPicture(query, genAbort?.signal) : await commonsPicture(query, genAbort?.signal); if(m) { slide.image=m.id; found++; } }
         catch(e) { if(genAbort?.signal.aborted) return; console.warn('Image unavailable',e); }
       }
       if (p.imageMode !== 'none' && !found) toast('No images downloaded. You can search for an image in the slide editor.', {bad:true});
@@ -810,6 +810,18 @@ async function addImage(file) {
   S.media.push(m); save(); return m;
 }
 
+async function aiPicture(query, signal) {
+  const token = await clerk.session.getToken();
+  const r = await fetch(new URL('generate-image', HOPESPARK_API_URL), {
+    method:'POST', signal, headers:{'Content-Type':'application/json', Authorization:`Bearer ${token}`},
+    body:JSON.stringify({prompt:'Create a clear, professional landscape 16:9 presentation illustration, without text or watermarks. Subject: '+query})
+  });
+  const data = await r.json();
+  if (!r.ok || !data.success || !data.image) throw new Error(data.error || 'AI image generation failed');
+  const blob = await (await fetch(data.image)).blob();
+  const m = await addImage(new File([blob], 'AI - '+String(query).slice(0,70), {type:blob.type}));
+  m.source='AI generated'; m.license='AI generated'; save(); return m;
+}
 async function commonsPicture(query, signal) {
   const clean = String(query).replace(/[^\p{L}\p{N}\s-]/gu,' ').trim().slice(0,150);
   if (!clean) return null;
@@ -1041,7 +1053,7 @@ function renderEditor(d) {
     + (s.layout === 'stat' ? area('value','Key number',s.stat.value) + area('label','Number label',s.stat.label) : '')
     + (s.layout === 'chart' ? area('chart','Chart data, one "Label: value" per line',s.chart.map(c => `${c.label}: ${c.value}`).join('\n')) : '')
     + sel('image','Picture',[['','None'],...S.media.map(m => [m.id, m.name])],s.image)
-    + '<div class="acts"><button class="btn sm" data-act="ssearch">Search internet images</button><button class="btn sm" data-act="supload">Upload picture</button></div>'
+    + '<div class="acts"><button class="btn sm" data-act="ssearch">Search internet images</button><button class="btn sm" data-act="sai">Generate AI image</button><button class="btn sm" data-act="supload">Upload picture</button></div>'
     + (s.layout === 'columns' ? area('columnsJson','Columns (JSON)',JSON.stringify(s.columns||[],null,2)) : '')
     + (s.layout === 'table' ? area('tableJson','Table (JSON)',JSON.stringify(s.table||{headers:[],rows:[]},null,2)) : '')
     + sel('font','Slide font',['Bricolage Grotesque','Poppins','Georgia','Arial','DM Sans','Verdana'],s.font||'Bricolage Grotesque')
@@ -1119,6 +1131,18 @@ async function act(a, id, el) {
       else if (a === 'sup' || a === 'sdown') { const n = cur + (a === 'sup' ? -1 : 1); if (!l[n]) return; [l[cur], l[n]] = [l[n], l[cur]]; cur = n; }
       else if (a === 'sdel') { if (l.length === 1) return toast('A presentation needs one slide.'); const [gone] = l.splice(cur, 1), i = cur; toast('Slide deleted', {label:'Undo', action:() => { l.splice(i, 0, gone); touch(own); render(); }}); }
       else if (a === 'auto') current().anim = autoAnim(current());
+      else if (a === 'sai') {
+        const slide = current();
+        const f = await ask({title:'Generate AI image', body:field('Describe the image','q',slide.imageQuery || slide.title),ok:'Generate'});
+        if (!f) return;
+        $('#busy').hidden=false;
+        try {
+          const m = await aiPicture(f.get('q'));
+          slide.image=m.id; slide.imageQuery=f.get('q'); touch(own); toast('AI image added');
+        } catch(e) { toast(e.message || 'AI image failed',{bad:true}); }
+        finally { $('#busy').hidden=true; render(); }
+        return;
+      }
       else if (a === 'ssearch') {
         const slide = current();
         const f = await ask({title:'Search internet images', body:field('Image search','q',slide.imageQuery || slide.title),ok:'Search'});
