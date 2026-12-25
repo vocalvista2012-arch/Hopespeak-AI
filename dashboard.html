@@ -405,6 +405,10 @@ html[data-appearance="light"] #hs-onboard .hs-kicker{color:#6541a8}
 @media(prefers-reduced-motion:reduce){#hs-onboard *{animation:none!important;transition:none!important}}
 </style>
 
+<style>
+#spark-live-agent{position:fixed;right:14px;bottom:14px;width:min(340px,calc(100vw - 28px));max-height:55vh;overflow:auto;z-index:9999;background:#182235;color:#f1f5f9;border:1px solid #475569;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0005;font:14px system-ui,sans-serif}
+#spark-live-agent .sla-head{display:flex;align-items:center;justify-content:space-between;gap:10px}#spark-live-agent .sla-status{margin:12px 0;color:#93c5fd}#spark-live-agent progress{width:100%;accent-color:#60a5fa}#spark-live-agent .sla-log{padding-left:22px;max-height:190px;overflow:auto}#spark-live-agent li{margin:6px 0;color:#dbeafe}
+</style>
 </head>
 <body>
 <div id="boot" role="status"><div>
@@ -956,19 +960,46 @@ async function generate(prompt = '', supplied = null) {
       ok:'Generate slides', cancel:'Cancel',
       body:`<p>Review the AI plan before creating slides. The prompt is a request, not slide text.</p><ol style="padding-left:24px;max-height:50vh;overflow:auto">${data.slides.map((s,i)=>`<li style="margin-bottom:12px"><b>${esc(str(s.title,240)||'Slide '+(i+1))}</b><br><small class="mu">${esc(str(s.imageQuery,180)||'No image search suggested')}</small></li>`).join('')}</ol>`});
     if (!outline) return;
-    $('#busy').hidden = false;
+    // Show the editor immediately and append each slide as it is prepared.
+    const d = addDeck({...data, slides:[data.slides[0]]});
+    const signal = genAbort?.signal;
+    const panel = document.createElement('aside');
+    panel.id = 'spark-live-agent';
+    panel.setAttribute('aria-label','Spark Live Agent');
+    panel.innerHTML = `<div class="sla-head"><strong>✦ Spark Live Agent</strong><button class="btn sm" data-act="cancelGen">Stop</button></div><div class="sla-status" role="status">Preparing slides…</div><progress max="${data.slides.length}" value="0"></progress><ol class="sla-log"></ol>`;
+    document.body.appendChild(panel);
+    const log = (message) => { const li=document.createElement('li'); li.textContent=message; $('.sla-log',panel).appendChild(li); };
+    const status = message => { $('.sla-status',panel).textContent=message; };
+    const refresh = () => { if(route()[0]==='edit' && route()[1]===d.id) render(); };
+    go('edit/' + d.id);
     try {
-      let found = 0, imageError = '';
-      for (const slide of data.slides) {
-        if (genAbort?.signal.aborted) return;
-        if (p.imageMode === 'none' || ['chart','table','columns'].includes(slide.layout)) continue;
-        const query = slide.imageQuery || slide.title;
-        if (!query || (p.imageMode === 'auto' && !slide.needsImage && !['image','title'].includes(slide.layout))) continue;
-        try { const m = p.imageMode === 'ai' ? await aiPicture(query, genAbort?.signal) : await commonsPicture(query, genAbort?.signal); if(m) { slide.image=m.id; found++; } }
-        catch(e) { if(genAbort?.signal.aborted) return; console.warn('Image unavailable',e); imageError = e.message || 'Image request failed'; }
+      for (let i=0; i<data.slides.length; i++) {
+        if(signal?.aborted) break;
+        const raw=data.slides[i];
+        status(`Creating slide ${i+1} of ${data.slides.length}…`);
+        if(i>0) { d.slides.push(normSlide(raw)); touch(d); }
+        const slide=d.slides[i];
+        if(route()[0]==='edit' && route()[1]===d.id) { cur=i; refresh(); }
+        log(`Created slide ${i+1}: ${slide.title}`);
+        const query=raw.imageQuery || raw.title;
+        if(p.imageMode!=='none' && !['chart','table','columns','mindmap'].includes(raw.layout) && query && (p.imageMode!=='auto' || raw.needsImage || ['image','title'].includes(raw.layout))) {
+          status(`Finding image for slide ${i+1}…`);
+          try {
+            const m=p.imageMode==='ai' ? await aiPicture(query,signal) : await commonsPicture(query,signal);
+            if(signal?.aborted) break;
+            if(m) { slide.image=m.id; touch(d); refresh(); log(`Image added to slide ${i+1}`); }
+          } catch(e) { if(signal?.aborted) break; log(`Image unavailable on slide ${i+1}; keeping text layout.`); }
+        }
+        $('progress',panel).value=i+1;
+        // Yield to the browser so the new slide and progress are visible.
+        await new Promise(resolve=>setTimeout(resolve,60));
       }
-      if (p.imageMode !== 'none' && !found) toast('No images added. '+(imageError || 'Check image settings.'), {bad:true});
-    } finally { $('#busy').hidden=true; }
+      status(signal?.aborted ? 'Generation stopped. Existing slides are saved.' : 'Presentation ready!');
+    } finally {
+      const stop=$('[data-act="cancelGen"]',panel); stop.dataset.act=''; stop.textContent='Close'; stop.onclick=()=>panel.remove();
+      save();
+    }
+    return;
   }
   const d = addDeck(data); go('edit/' + d.id);
 }
