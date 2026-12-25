@@ -374,7 +374,37 @@ html[data-appearance="light"] .empty{background:#fff}html[data-appearance="light
 .hs-spark-picker{max-width:min(420px,90vw);border:1px solid var(--ln);border-radius:18px;padding:22px;background:var(--bg);color:var(--fg);}
 .hs-spark-picker::backdrop{background:rgba(0,0,0,.55)}
 .hs-spark-options{display:grid;gap:8px;margin:16px 0}.hs-spark-options button{text-align:left;justify-content:flex-start}.hs-spark-note{min-height:1.4em}.hs-model-indicator{border:0;padding:0}
-</style></head>
+</style>
+<style id="hs-onboard-style">
+#hs-onboard{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:18px;background:rgba(5,4,20,.76);backdrop-filter:blur(12px);font-family:Poppins,system-ui,sans-serif;color:#f7f4ff}
+#hs-onboard[hidden]{display:none!important}
+#hs-onboard .hs-panel{position:relative;width:min(100%,530px);max-height:92vh;overflow:auto;border:1px solid #8764df;border-radius:26px;padding:28px;background:linear-gradient(145deg,#17152f,#101125 65%,#20143d);box-shadow:0 0 50px #6d42d64d,0 24px 80px #0008;animation:hsEnter .5s ease both}
+#hs-onboard .hs-panel:before{content:"";position:absolute;top:0;left:10%;width:80%;height:2px;background:linear-gradient(90deg,transparent,#b6a0ff,#55cfff,transparent);animation:hsGlow 2s ease-in-out infinite}
+#hs-onboard .hs-kicker{font-size:12px;letter-spacing:.15em;color:#bba6ff;text-transform:uppercase}
+#hs-onboard h2{font-size:clamp(24px,5vw,34px);line-height:1.2;margin:10px 0;color:inherit}
+#hs-onboard p{color:#c2bddd;margin:8px 0 18px}
+#hs-onboard .hs-track{height:5px;border-radius:9px;background:#34304c;overflow:hidden;margin:14px 0 20px}
+#hs-onboard .hs-fill{height:100%;background:linear-gradient(90deg,#9c62ff,#57caff);transition:width .35s}
+#hs-onboard .hs-options{display:grid;grid-template-columns:1fr 1fr;gap:9px;animation:hsEnter .3s ease both}
+#hs-onboard button{font:inherit;cursor:pointer;color:inherit}
+#hs-onboard .hs-opt{background:#ffffff09;border:1px solid #ffffff24;border-radius:13px;padding:12px;text-align:left;transition:transform .2s,border-color .2s,background .2s}
+#hs-onboard .hs-opt:hover,#hs-onboard .hs-opt[aria-pressed="true"]{border-color:#aa89ff;background:#8b5cf629;transform:translateY(-2px)}
+#hs-onboard .hs-actions{display:flex;gap:8px;align-items:center;margin-top:20px}
+#hs-onboard .hs-actions button{border:1px solid #ffffff28;border-radius:12px;padding:9px 16px;background:transparent}
+#hs-onboard .hs-actions .hs-next{margin-left:auto;background:linear-gradient(110deg,#7952e8,#475be9);border:0;color:white}
+#hs-onboard button:disabled{opacity:.4;cursor:default}
+#hs-onboard input{width:100%;margin-top:12px;padding:10px;border:1px solid #8472bb;border-radius:10px;background:#ffffff10;color:inherit;font:inherit}
+#hs-onboard .hs-error{color:#ffb5b5;font-size:13px}
+html[data-appearance="light"] #hs-onboard .hs-panel{background:linear-gradient(145deg,#f8f5ff,#eeeaff);color:#231744}
+html[data-appearance="light"] #hs-onboard p{color:#51466b}
+html[data-appearance="light"] #hs-onboard .hs-opt,html[data-appearance="light"] #hs-onboard .hs-actions button{border-color:#b5a5df}
+html[data-appearance="light"] #hs-onboard .hs-kicker{color:#6541a8}
+@keyframes hsEnter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes hsGlow{50%{opacity:.4}}
+@media(prefers-reduced-motion:reduce){#hs-onboard *{animation:none!important;transition:none!important}}
+</style>
+
+</head>
 <body>
 <div id="boot" role="status"><div>
   <svg viewBox="0 0 60 70" aria-hidden="true"><path d="M12 6v58"/><path d="M48 6v58"/><path d="M12 35h36"/></svg>
@@ -677,8 +707,6 @@ function chatComposer(initial = '', inline = null) {
   model.innerHTML = `<button type="button" class="btn hs-model-pick" aria-haspopup="dialog">⚡ Spark 1.0 ▾</button>`;
   const modelButton = $('.hs-model-pick',model);
   let selectedSpark = '1.0';
-  const modelInput = document.createElement('input');
-  modelInput.type='hidden'; modelInput.name='sparkModel'; modelInput.value='1.0'; f.append(modelInput);
   modelButton.setAttribute('aria-label','Choose Spark model');
   modelButton.onclick = () => {
     const picker = document.createElement('dialog');
@@ -729,10 +757,6 @@ function chatComposer(initial = '', inline = null) {
       if (i === 2) { updatePreview(); return; }
       selectedSpark = i === 1 ? '2.0' : '1.0';
       modelButton.textContent = '⚡ Spark '+selectedSpark+' ▾';
-      modelInput.value=selectedSpark;
-      const slideInput = $('input[name=slides]',f);
-      slideInput.max = selectedSpark === '2.0' ? '15' : '10';
-      if (Number(slideInput.value)>Number(slideInput.max)) slideInput.value=slideInput.max;
       picker.close();
     };
     updatePreview();
@@ -834,7 +858,7 @@ function chatComposer(initial = '', inline = null) {
 async function generate(prompt = '', supplied = null) {
   const f = supplied || await chatComposer(prompt);
   if (!f) return;
-  const p = {prompt:f.get('prompt').trim(), sparkModel:f.get('sparkModel') || '1.0', slides:Math.min(f.get('sparkModel') === '2.0' ? 15 : 10, Math.max(3, Math.floor(Number(f.get('slides')) || 8))), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
+  const p = {prompt:f.get('prompt').trim(), slides:Math.min(10, Math.max(3, Math.floor(Number(f.get('slides')) || 8))), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
   let data;
   $('#busy').hidden = false;
   try { data = {...await callAI(p), theme:p.theme}; }
@@ -1265,7 +1289,7 @@ async function start() {
     const enter = async u => {
       if (!u || entered) return; entered = true; user = u;
       try { S = await idb('readonly', s => s.get(u.id)) || fresh(); } catch (e) { return fail(e); }
-      $('#boot').hidden = true; openCopy(); render();
+      $('#boot').hidden = true; openCopy(); render(); window.hsShowOnboarding?.();
     };
     if (!clerk.user) {
       $('#bootmsg').textContent = 'Sign in to continue';
@@ -1278,5 +1302,56 @@ async function start() {
 function fail(e) { console.error(e); $('#bootmsg').textContent = e.message || 'Something went wrong.'; $('#retry').hidden = false; }
 addEventListener('load', start);
 </script>
+
+<script id="hs-onboard-script">
+(function(){
+const questions=[
+ {q:'Where did you hear about us?',opts:['Google','Instagram','YouTube','Friends or family','School','Other']},
+ {q:'Why do you want to use HopeSpark AI?',opts:['School projects','Homework','Teaching','Business','Personal presentations','Other']},
+ {q:'Which best describes you?',opts:['Student','Teacher','Business owner','Professional','Content creator','Other']}
+];
+let step=0, answers=['','',''], other=['','',''], overlay, previousFocus;
+function close(){overlay.remove();overlay=null;previousFocus?.focus?.();}
+function draw(){
+ const q=questions[step];
+ overlay.innerHTML=`<section class="hs-panel" role="dialog" aria-modal="true" aria-labelledby="hs-title">
+ <div class="hs-kicker">HopeSpark AI · Welcome · ${step+1}/3</div>
+ <h2 id="hs-title">${q.q}</h2><p>Help us personalize your experience.</p>
+ <div class="hs-track"><div class="hs-fill" style="width:${(step+1)*100/3}%"></div></div>
+ <div class="hs-options"></div><input aria-label="Please specify" placeholder="Please specify" ${answers[step]==='Other'?'':'hidden'}>
+ <div class="hs-error" role="status"></div>
+ <div class="hs-actions"><button class="hs-back" ${step===0?'disabled':''}>Back</button><button class="hs-skip">Skip</button><button class="hs-next">${step===2?'Finish':'Next'}</button></div></section>`;
+ const opts=overlay.querySelector('.hs-options'), input=overlay.querySelector('input');
+ input.value=other[step];
+ q.opts.forEach(v=>{const b=document.createElement('button');b.className='hs-opt';b.textContent=v;b.setAttribute('aria-pressed',String(answers[step]===v));b.onclick=()=>{answers[step]=v;draw();};opts.append(b);});
+ input.oninput=()=>{other[step]=input.value;};
+ overlay.querySelector('.hs-back').onclick=()=>{if(step>0){step--;draw();}};
+ overlay.querySelector('.hs-skip').onclick=()=>{answers[step]='';other[step]='';advance(true);};
+ overlay.querySelector('.hs-next').onclick=()=>advance(false);
+ overlay.querySelector('.hs-opt')?.focus();
+}
+async function advance(skip){
+ if(!skip && !answers[step]){overlay.querySelector('.hs-error').textContent='Choose an option or press Skip.';return;}
+ if(!skip && answers[step]==='Other' && !other[step].trim()){overlay.querySelector('.hs-error').textContent='Please specify your answer.';return;}
+ if(step<2){step++;draw();return;}
+ const btn=overlay.querySelector('.hs-next');btn.disabled=true;
+ S.onboarding={completed:true,answers:questions.map((q,i)=>({question:q.q,answer:answers[i]==='Other'?other[i].trim():answers[i]})),completedAt:Date.now()};
+ try{await idb('readwrite',store=>store.put(S,user.id));}catch(e){overlay.querySelector('.hs-error').textContent='Could not save in this browser. Please try again.';btn.disabled=false;return;}
+ overlay.querySelector('.hs-panel').innerHTML='<div class="hs-kicker">HopeSpark AI</div><h2>✨ You’re all set!</h2><p>Welcome to your workspace.</p>';
+ setTimeout(close,900);
+}
+window.hsShowOnboarding=function(){
+ if(overlay||S.onboarding?.completed)return;
+ // Only new accounts should see the questionnaire; older accounts are left alone.
+ const created=user?.createdAt ? new Date(user.createdAt).getTime() : 0;
+ if(!created || Date.now()-created>30*60*1000)return;
+ previousFocus=document.activeElement;
+ overlay=document.createElement('div');overlay.id='hs-onboard';document.body.append(overlay);
+ overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();} if(e.key==='Tab'){const a=[...overlay.querySelectorAll('button:not(:disabled),input:not([hidden])')];if(a.length&&e.shiftKey&&document.activeElement===a[0]){e.preventDefault();a[a.length-1].focus();}else if(a.length&&!e.shiftKey&&document.activeElement===a[a.length-1]){e.preventDefault();a[0].focus();}}});
+ draw();
+};
+})();
+</script>
+
 </body>
 </html>
