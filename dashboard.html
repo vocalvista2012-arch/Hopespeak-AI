@@ -1657,5 +1657,69 @@ dsEl('apply').onclick=()=>{const v=dsSlide();dsTarget.layout=v.layout;dsTarget.i
 })();
 </script>
 
+<!-- Spark Edit Agent -->
+<style>
+#sparkEditToggle{position:fixed;right:18px;bottom:18px;z-index:9000;background:#7042d9;color:white;border:0;border-radius:24px;padding:11px 18px;box-shadow:0 5px 24px #0006;font-weight:700}
+#sparkEdit{position:fixed;right:12px;top:70px;bottom:12px;width:min(350px,calc(100vw - 24px));z-index:9001;background:#17152b;color:#f5f4ff;border:1px solid #57477d;border-radius:16px;box-shadow:0 12px 45px #0008;display:flex;flex-direction:column;padding:14px;gap:12px}
+#sparkEdit[hidden],#sparkEditToggle[hidden]{display:none!important}
+#sparkEdit .sehead{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:700}
+#sparkEdit .sehead button:first-of-type{margin-left:auto}
+#sparkEdit button{border:1px solid #51466c;border-radius:10px;padding:6px 10px;color:#e8e0ff;background:#29243f;cursor:pointer}
+#sparkEdit .selog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:9px;min-height:80px}
+#sparkEdit .semsg{padding:9px 11px;border-radius:10px;background:#26223f;white-space:pre-wrap;overflow-wrap:anywhere}
+#sparkEdit .seuser{background:#413075}
+#sparkEdit .sequick,#sparkEdit .serow{display:flex;flex-wrap:wrap;gap:5px}
+#sparkEdit .sequick button{font-size:12px}
+#sparkEdit textarea,#sparkEdit select{width:100%;background:#211d37;color:#f5f4ff;border:1px solid #615287;border-radius:10px;padding:9px}
+#sparkEdit textarea{resize:vertical;min-height:64px}
+#sparkEdit .sedots i{display:inline-block;animation:seBounce 1s infinite;font-style:normal}
+#sparkEdit .sedots i:nth-child(2){animation-delay:.15s}#sparkEdit .sedots i:nth-child(3){animation-delay:.3s}
+@keyframes seBounce{0%,70%,100%{transform:translateY(0);opacity:.45}35%{transform:translateY(-5px);opacity:1}}
+@media(prefers-reduced-motion:reduce){#sparkEdit .sedots i{animation:none}}
+</style>
+<button id="sparkEditToggle" hidden>✦ Edit agent</button>
+<aside id="sparkEdit" hidden aria-label="Spark Edit Agent">
+<div class="sehead">✦ Spark Agent <button id="seClear">Clear</button><button id="seClose" aria-label="Close">×</button></div>
+<div class="selog" id="seLog" aria-live="polite"><div class="semsg">Ask me to improve this slide or your whole presentation.</div></div>
+<div class="sequick" id="seQuick"><button>Make this slide more visual</button><button>Shorten the text</button><button>Add an executive summary</button></div>
+<select id="seScope" aria-label="Edit scope"><option value="current">Current slide</option><option value="all">Entire presentation</option></select>
+<textarea id="seInput" placeholder="Ask me to edit or style..." maxlength="2000"></textarea>
+<div class="serow"><button id="seUndo" disabled>Undo</button><button id="seSend">Send ➜</button></div>
+</aside>
+<script>
+(()=>{
+ const q=id=>document.getElementById(id);let busy=false,undo=null,activeDeck=null;
+ const log=(msg,user=false)=>{const el=document.createElement('div');el.className='semsg'+(user?' seuser':'');el.textContent=msg;q('seLog').append(el);q('seLog').scrollTop=q('seLog').scrollHeight;return el};
+ const sync=()=>{const visible=!q('editor').hidden;q('sparkEditToggle').hidden=!visible;if(!visible)q('sparkEdit').hidden=true;if(activeDeck!==editing){undo=null;q('seUndo').disabled=true;activeDeck=editing;}};
+ new MutationObserver(sync).observe(q('editor'),{attributes:true,attributeFilter:['hidden']});sync();
+ q('sparkEditToggle').onclick=()=>{q('sparkEdit').hidden=!q('sparkEdit').hidden;if(!q('sparkEdit').hidden)q('seInput').focus()};
+ q('seClose').onclick=()=>q('sparkEdit').hidden=true;
+ q('seClear').onclick=()=>{if(!busy)q('seLog').replaceChildren()};
+ q('seQuick').onclick=e=>{if(e.target.tagName==='BUTTON'){q('seInput').value=e.target.textContent;q('seScope').value=e.target.textContent.includes('summary')?'all':'current';q('seInput').focus()}};
+ q('seUndo').onclick=()=>{if(busy||!undo||editing!==undo.id)return;const d=deck(editing);if(!d||JSON.stringify(d.slides)!==undo.after){log('Slides changed since the AI edit; undo was not applied.');return;}d.slides=undo.slides;cur=Math.max(0,Math.min(cur,d.slides.length-1));undo=null;q('seUndo').disabled=true;touch(d);render();log('Last AI edit undone.')};
+ async function send(){
+  const instruction=q('seInput').value.trim(),d=deck(editing),id=editing,idx=cur,scope=q('seScope').value;
+  if(busy||!instruction||!d)return;
+  busy=true;q('seSend').disabled=true;q('seUndo').disabled=true;q('seInput').value='';log(instruction,true);
+  const pending=log('Spark is thinking ');pending.classList.add('sedots');for(let i=0;i<3;i++){const dot=document.createElement('i');dot.textContent='●';pending.append(dot)}
+  const before=structuredClone(d.slides),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
+  try{
+   const token=await clerk.session.getToken();
+   const r=await fetch(new URL('edit-presentation',HOPESPARK_API_URL),{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({instruction,scope,currentIndex:idx,title:d.title,theme:d.theme,slides:before})});
+   const data=await r.json().catch(()=>null);
+   if(!r.ok||!data||!Array.isArray(data.edits))throw Error(data?.error||'Edit endpoint unavailable. Update the Worker first.');
+   if(editing!==id||deck(id)!==d||q('editor').hidden)throw Error('Presentation changed; edit not applied.');
+   if(JSON.stringify(d.slides)!==JSON.stringify(before))throw Error('Slides changed while AI was working. Please try again.');
+   const next=structuredClone(before),seen=new Set();
+   for(const item of data.edits){const i=item.index;if(!Number.isInteger(i)||i<0||i>=next.length||seen.has(i)||(scope==='current'&&i!==idx)||!item.slide||typeof item.slide!=='object')continue;seen.add(i);const old=next[i],n=normSlide({...old,...item.slide,image:old.image});n.id=old.id;next[i]=n;}
+   if(!seen.size)throw Error('No valid slide edits returned.');
+   d.slides=next;undo={id,slides:before,after:JSON.stringify(next)};touch(d);render();pending.remove();log(data.message||'Your slides have been updated.');
+  }catch(e){pending.remove();log('Could not apply edit: '+e.message)}
+  finally{clearTimeout(timer);busy=false;q('seSend').disabled=false;q('seUndo').disabled=!undo||undo.id!==editing}
+ }
+ q('seSend').onclick=send;q('seInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+})();
+</script>
+
 </body>
 </html>
