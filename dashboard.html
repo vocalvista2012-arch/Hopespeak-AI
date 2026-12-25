@@ -647,7 +647,7 @@ function chatComposer(initial = '', inline = null) {
     <details style="margin-top:12px"><summary>Presentation settings</summary>
     <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select</option><option value="internet">Images from internet</option><option value="ai">AI generated images</option><option value="none">No images</option></select></label>
     <fieldset class="ths"><legend>Theme</legend>${Object.entries(THEMES).map(([k,x])=>`<label><input type="radio" name="theme" value="${k}"${k===S.settings.theme?' checked':''}><span style="background:${x.css};color:#${x.tx}">${x.name}</span></label>`).join('')}</fieldset>
-    <div class="two"><label class="fld"><span>Slides</span><input class="in" name="slides" type="number" min="3" max="20" value="8" required></label><label class="fld"><span>Tone</span><select class="in" name="tone">${opts(TONES,S.settings.tone)}</select></label></div>
+    <div class="two"><label class="fld"><span>Slides</span><input class="in" name="slides" type="number" min="3" max="10" value="8" required></label><label class="fld"><span>Tone</span><select class="in" name="tone">${opts(TONES,S.settings.tone)}</select></label></div>
     <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS,S.settings.lang)}</select></label></details>
     <div class="dfoot"><button type="button" class="btn" id="chat-cancel">Cancel</button></div></form>`;
   const f = $('#hs-chat-form',d), input = $('textarea',f);
@@ -766,7 +766,7 @@ function chatComposer(initial = '', inline = null) {
 async function generate(prompt = '', supplied = null) {
   const f = supplied || await chatComposer(prompt);
   if (!f) return;
-  const p = {prompt:f.get('prompt').trim(), slides:Number(f.get('slides')), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
+  const p = {prompt:f.get('prompt').trim(), slides:Math.min(10, Math.max(3, Math.floor(Number(f.get('slides')) || 8))), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
   let data;
   $('#busy').hidden = false;
   try { data = {...await callAI(p), theme:p.theme}; }
