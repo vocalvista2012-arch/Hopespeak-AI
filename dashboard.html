@@ -370,7 +370,11 @@ html[data-appearance="light"] .empty{background:#fff}html[data-appearance="light
  #home-composer .hs-chat-compose.hs-enhance-compose button[type="submit"] {flex-basis:auto !important;padding:0 7px !important;}
 }
 </style>
-</head>
+<style>
+.hs-spark-picker{max-width:min(420px,90vw);border:1px solid var(--ln);border-radius:18px;padding:22px;background:var(--bg);color:var(--fg);}
+.hs-spark-picker::backdrop{background:rgba(0,0,0,.55)}
+.hs-spark-options{display:grid;gap:8px;margin:16px 0}.hs-spark-options button{text-align:left;justify-content:flex-start}.hs-spark-note{min-height:1.4em}.hs-model-indicator{border:0;padding:0}
+</style></head>
 <body>
 <div id="boot" role="status"><div>
   <svg viewBox="0 0 60 70" aria-hidden="true"><path d="M12 6v58"/><path d="M48 6v58"/><path d="M12 35h36"/></svg>
@@ -670,7 +674,32 @@ function chatComposer(initial = '', inline = null) {
   enhance.before(mic);
   const model = document.createElement('div');
   model.className = 'hs-model-indicator';
-  model.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><span>HopeSpark 2.0</span><small>Default</small>';
+  model.innerHTML = `<button type="button" class="btn hs-model-pick" aria-haspopup="dialog">⚡ Spark 1.0 ▾</button>`;
+  const modelButton = $('.hs-model-pick',model);
+  let selectedSpark = '1.0';
+  modelButton.onclick = async () => {
+    const picker = document.createElement('dialog');
+    picker.className = 'hs-spark-picker';
+    picker.innerHTML = `<h2>Choose a Spark model</h2><p class="mu">Select a model for your presentation.</p>
+      <div class="hs-spark-options"><button type="button" class="btn" data-spark="1.0">Spark 1.0 · Free</button>
+      <button type="button" class="btn" data-spark="2.0">Spark 2.0 · Free</button>
+      <button type="button" class="btn" data-spark="3.0">Spark 3.0 Pro · 🔒 Premium</button></div>
+      <p class="mu hs-spark-note" role="status"></p><button type="button" class="btn hs-spark-close">Close</button>`;
+    document.body.append(picker);
+    $('.hs-spark-close',picker).onclick = () => picker.close();
+    picker.querySelectorAll('[data-spark]').forEach(b => b.onclick = () => {
+      const value = b.dataset.spark;
+      if (value === '3.0') {
+        $('.hs-spark-note',picker).textContent = 'To use Spark 3.0 Pro, please purchase a premium subscription.';
+        return;
+      }
+      selectedSpark = value;
+      modelButton.textContent = '⚡ Spark '+value+' ▾';
+      picker.close();
+    });
+    picker.addEventListener('close',()=>picker.remove(),{once:true});
+    picker.showModal();
+  };
   $('.hs-chat-compose',f).after(model);
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null, recording = false, base = '', transcript = '';
