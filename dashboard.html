@@ -546,7 +546,7 @@ function themePalette(t) {
   return {name:str(t.name,60)||'My theme',bg,tx,ac,mu,css:t.gradient ? `linear-gradient(135deg,#${bg},#${end})` : `#${bg}`};
 }
 
-const LAYOUTS = {title:'Title', bullets:'Bullets', image:'Image and text', stat:'Key number', chart:'Chart / Data Studio', quote:'Quote', closing:'Closing',columns:'Columns',table:'Table'};
+const LAYOUTS = {mindmap:'Mind map',title:'Title', bullets:'Bullets', image:'Image and text', stat:'Key number', chart:'Chart / Data Studio', quote:'Quote', closing:'Closing',columns:'Columns',table:'Table'};
 const ANIMS = {none:'None', fade:'Fade', rise:'Rise', reveal:'Reveal', drift:'Drift', zoom:'Zoom', blur:'Focus', stagger:'One by one', grow:'Grow bars', count:'Count up'};
 const LANGS = ['English','Hindi','Punjabi','Spanish','French','German','Portuguese','Arabic','Japanese'];
 const TONES = ['Professional','Friendly','Persuasive','Academic','Inspiring','Simple'];
@@ -555,7 +555,7 @@ const TONES = ['Professional','Friendly','Persuasive','Academic','Inspiring','Si
 function autoAnim(s) {
   const title = s.layout === 'quote' ? 'blur' : s.title.length > 65 ? 'fade' : ['title','closing'].includes(s.layout) ? 'reveal' : 'rise';
   const body = s.bullets.length > 1 && !['title','closing','quote'].includes(s.layout) ? 'stagger' : 'fade';
-  const visual = {chart:'grow', stat:/\d/.test(s.stat.value) ? 'count' : 'zoom', image:'zoom', title:'drift', closing:'drift'}[s.layout] || 'fade';
+  const visual = {mindmap:'fade',chart:'grow', stat:/\d/.test(s.stat.value) ? 'count' : 'zoom', image:'zoom', title:'drift', closing:'drift'}[s.layout] || 'fade';
   return {title, body, visual};
 }
 /* Every import, share link and AI response is cleaned here */
@@ -572,6 +572,7 @@ function normSlide(x) {
     imageQuery:str(x.imageQuery, 180), imageSource:str(x.imageSource, 20), needsImage:!!x.needsImage,
     columns:(Array.isArray(x.columns) ? x.columns : []).slice(0,3).map(c=>({heading:str(c?.heading,80),text:str(c?.text,350)})),
     table:{headers:(Array.isArray(x.table?.headers)?x.table.headers:[]).slice(0,5).map(v=>str(v,70)), rows:(Array.isArray(x.table?.rows)?x.table.rows:[]).slice(0,7).filter(Array.isArray).map(r=>r.slice(0,5).map(v=>str(v,100)))},
+    mindmap:{center:str(x.mindmap?.center,100),branches:(Array.isArray(x.mindmap?.branches)?x.mindmap.branches:[]).slice(0,6).map(b=>({label:str(b?.label,65),children:(Array.isArray(b?.children)?b.children:[]).slice(0,3).map(c=>str(c,75)).filter(Boolean)})).filter(b=>b.label)},
     font:['Poppins','Georgia','Arial','DM Sans','Bricolage Grotesque','Verdana'].includes(x.font)?x.font:'Bricolage Grotesque',
     transition:['fade','slide','zoom','dissolve'].includes(x.transition)?x.transition:'fade'
   };
@@ -587,6 +588,21 @@ function makeDeck(x, extra = {}) {
 function addDeck(x, extra) { const d = makeDeck(x, extra); S.decks.push(d); save(); return d; }
 const deck = id => S.decks.find(d => d.id === id);
 
+function mindGeometry(s) {
+  const m=s.mindmap||{}, branches=(m.branches||[]).slice(0,6), left=Math.ceil(branches.length/2), nodes=[], edges=[];
+  const add=(label,x,y,w,h,color,kind)=>{const n={label,x,y,w,h,color,kind};nodes.push(n);return n};
+  const root=add(m.center||s.title,410,145,180,70,0,'root');
+  branches.forEach((b,i)=>{const side=i<left?-1:1, j=side<0?i:i-left, count=side<0?left:branches.length-left, y=(j+0.5)*360/count, x=side<0?245:595;
+    const n=add(b.label,x,y-23,160,46,i+1,'branch'); edges.push({a:root,b:n,side});
+    const children=(b.children||[]).slice(0,3); children.forEach((c,k)=>{const cy=y+(k-(children.length-1)/2)*32;const ch=add(c,side<0?8:782,cy-14,210,28,i+1,'child');edges.push({a:n,b:ch,side});});
+  });return {nodes,edges};
+}
+function mindHTML(s){
+ const g=mindGeometry(s), colors=['#8B5CF6','#38BDF8','#F59E0B','#34D399','#F472B6','#818CF8','#FB7185'];
+ const lines=g.edges.map(({a,b,side})=>{const x1=side<0?a.x:a.x+a.w,x2=side<0?b.x+b.w:b.x,y1=a.y+a.h/2,y2=b.y+b.h/2,mid=(x1+x2)/2;return `<path d="M${x1} ${y1} C${mid} ${y1},${mid} ${y2},${x2} ${y2}" fill="none" stroke="${colors[b.color]}" stroke-width="3"/>`}).join('');
+ const boxes=g.nodes.map(n=>{const lines=[];let line='';for(const word of String(n.label||'').split(/\s+/)){if(line && (line+' '+word).length> (n.kind==='child'?27:19)){lines.push(line);line=word;}else line+=(line?' ':'')+word;}if(line)lines.push(line);const shown=lines.slice(0,n.kind==='child'?2:3), size=n.kind==='child'?13:16;return `<g><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12" fill="${colors[n.color]}" fill-opacity="${n.kind==='child'?0.22:0.95}" stroke="${colors[n.color]}"/><text x="${n.x+n.w/2}" y="${n.y+n.h/2-(shown.length-1)*size*.55}" text-anchor="middle" dominant-baseline="middle" fill="${n.kind==='child'?'currentColor':'#ffffff'}" font-size="${size}" font-weight="600">${shown.map((l,i)=>`<tspan x="${n.x+n.w/2}" dy="${i?size*1.1:0}">${esc(l)}</tspan>`).join('')}</text></g>`}).join('');
+ return `<div data-p="visual" style="width:100%;height:25cqw"><svg viewBox="0 0 1000 360" style="width:100%;height:100%;overflow:visible" role="img" aria-label="Mind map">${lines}${boxes}</svg></div>`;
+}
 function slideHTML(s, theme) {
   const t = THEMES[theme] || THEMES.midnight, m = S.media.find(x => x.id === s.image);
   const T = `<div class="s-t" data-p="title">${esc(s.title)}</div>`;
@@ -597,11 +613,12 @@ function slideHTML(s, theme) {
   if (s.layout === 'title' || s.layout === 'closing') { cls = 'big'; inner = `<div class="si">${T}${sub}${ul}</div><div class="art" data-p="visual"></div>`; }
   else if (s.layout === 'image') inner = `<div class="si split"><div>${T}${sub}${ul}</div>${pic}</div>`;
   else if (s.layout === 'stat') inner = `<div class="si">${T}<div data-p="visual"><div class="num">${esc(s.stat.value)}</div></div><div class="s-s" data-p="body">${esc(s.stat.label)}</div>${ul}</div>`;
+  else if (s.layout === 'mindmap') { inner = `<div class="si">${T}${sub}${mindHTML(s)}</div>`; }
   else if (s.layout === 'chart') { inner = `<div class="si">${T}${sub}${dataChart(s)}</div>`; }
   else if (s.layout === 'columns') inner = `<div class="si">${T}${sub}<div class="hs-cols" data-p="visual">${(s.columns||[]).map(c=>`<div class="hs-col"><b>${esc(c.heading)}</b><p>${esc(c.text)}</p></div>`).join('')}</div></div>`;
   else if (s.layout === 'table') {const tb=s.table||{headers:[],rows:[]}; inner=`<div class="si">${T}${sub}<table class="hs-table" data-p="visual"><thead><tr>${tb.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r=>`<tr>${tb.headers.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
   else inner = `<div class="si">${T}${sub}${ul}</div>`;
-  if (m && !['image','chart','table','columns'].includes(s.layout)) {
+  if (m && !['image','chart','table','columns','mindmap'].includes(s.layout)) {
     cls = 'withpic';
     inner = `<div class="si split"><div>${T}${sub}${ul}</div>${pic}</div>`;
   }
@@ -676,7 +693,7 @@ async function callAI(payload) {
   genAbort = new AbortController(); const timer = setTimeout(() => genAbort.abort(new Error('The AI service took too long.')), 120000);
   try {
     const token = await clerk.session.getToken();
-    const r = await fetch(HOPESPARK_API_URL, {method:'POST', signal:genAbort.signal, headers:{'Content-Type':'application/json', Authorization:`Bearer ${token}`}, body:JSON.stringify({...payload, instruction:'Understand the topic and create an accurate slide-by-slide outline with concise original slide titles and factual content. Automatically select appropriate visual layouts: chart for numeric comparisons (chartType bar or horizontal), parts of a whole (pie or doughnut), or time series (line); table for structured comparisons or nonnumeric data; columns for parallel concepts. Use these where helpful, not on every slide. Return chart as [{label:string,value:number}], chartType, or table:{headers:[string],rows:[[string]]}. Include units, dates, source and limitations in subtitle or notes. Never invent statistics or sources; if reliable numeric data is unavailable use a qualitative table or columns instead. Include a short data interpretation in subtitle or notes. Do not copy the user prompt into slide text. Return the expected slides JSON.'})});
+    const r = await fetch(HOPESPARK_API_URL, {method:'POST', signal:genAbort.signal, headers:{'Content-Type':'application/json', Authorization:`Bearer ${token}`}, body:JSON.stringify({...payload, instruction:'Understand the topic and create an accurate slide-by-slide outline with concise original slide titles and factual content. Automatically select appropriate visual layouts: chart for numeric comparisons (chartType bar or horizontal), parts of a whole (pie or doughnut), or time series (line); table for structured comparisons or nonnumeric data; columns for parallel concepts. Use these where helpful, not on every slide. Return chart as [{label:string,value:number}], chartType, or table:{headers:[string],rows:[[string]]}. Include units, dates, source and limitations in subtitle or notes. Never invent statistics or sources; if reliable numeric data is unavailable use a qualitative table or columns instead. Include a short data interpretation in subtitle or notes. Do not copy the user prompt into slide text. For conceptual relationships, topic breakdowns or summaries, use layout mindmap when helpful. Return mindmap:{center:string,branches:[{label:string,children:[string]}]} with 2 to 6 distinct branches and up to 3 short children each. Use mindmap only when relationships benefit from it; otherwise choose the appropriate existing layout. Do not repeat the same idea across branches. Return the expected slides JSON.'})});
     const data = await r.json().catch(() => null);
     if (!r.ok) throw new Error(str(data?.error, 200) || `The AI service returned an error (${r.status}).`);
     if (!Array.isArray(data?.slides) || !data.slides.length) throw new Error('The AI service returned no slides.');
@@ -1069,6 +1086,13 @@ async function exportPptx(d) {
       if (s.layout === 'stat') text(s.stat.value, {y:2, h:1.8, fontSize:80, bold:true, color:T.ac});
       if (s.bullets.length && s.layout !== 'chart') text(s.bullets.map(b => ({text:b, options:{bullet:true, breakLine:true}})), {y:s.layout === 'stat' || big ? 5.1 : s.layout === 'quote' ? 5.8 : sub ? 2.7 : 2, h:s.layout === 'stat' || big ? 1.8 : s.layout === 'quote' ? 1.2 : 4, fontSize:19, paraSpaceAfter:9});
       if (s.layout === 'chart' && s.chart.length) o.addChart(s.chartType==='pie'?P.ChartType.pie:s.chartType==='doughnut'?P.ChartType.doughnut:s.chartType==='line'?P.ChartType.line:P.ChartType.bar, [{name:s.title || 'Data', labels:s.chart.map(c => c.label), values:s.chart.map(c => c.value)}], {x:.9, y:2.4, w:11.5, h:4.4, barDir:s.chartType==='horizontal'?'bar':'col', chartColors:[T.ac,'38BDF8','F59E0B','34D399','F472B6','818CF8','FB7185','94A3B8'], catAxisLabelColor:T.tx, valAxisLabelColor:T.tx, showValue:true, dataLabelColor:T.tx, showLegend:['pie','doughnut'].includes(s.chartType)});
+      if (s.layout==='mindmap') {
+        const g=mindGeometry(s), colors=[T.ac,'38BDF8','F59E0B','34D399','F472B6','818CF8','FB7185'];
+        const X=v=>.9+v*.0115,Y=v=>2.55+v*.0105;
+        for(const {a,b,side} of g.edges){const x1=side<0?a.x:a.x+a.w,x2=side<0?b.x+b.w:b.x,y1=a.y+a.h/2,y2=b.y+b.h/2;
+          o.addShape(P.ShapeType.line,{x:Math.min(X(x1),X(x2)),y:Math.min(Y(y1),Y(y2)),w:Math.abs(X(x2)-X(x1)),h:Math.abs(Y(y2)-Y(y1)),flipV:(x2-x1)*(y2-y1)<0,line:{color:colors[b.color],width:1.5}});}
+        for(const n of g.nodes)o.addText(n.label,{shape:P.ShapeType.roundRect,x:X(n.x),y:Y(n.y),w:n.w*.0115,h:n.h*.0105,fontSize:n.kind==='child'?11:14,bold:n.kind!=='child',color:'FFFFFF',fill:{color:colors[n.color]},align:'center',valign:'mid',margin:2,fit:'shrink'});
+      }
       if (s.layout==='table' && s.table?.headers?.length) o.addTable([s.table.headers.map(v=>({text:v,options:{bold:true,fill:T.ac,color:'FFFFFF'}})),...s.table.rows.map(r=>s.table.headers.map((_,i)=>String(r[i]??'')))],{x:.9,y:2.4,w:11.5,h:3.8,fontSize:16,color:T.tx,border:{color:T.ac,pt:1},fill:T.bg,margin:5});
       const m = half && S.media.find(x => x.id === s.image);
       if (m) { const k = Math.min(5.6 / m.w, 5.5 / m.h); o.addImage({data:m.src, x:7.1, y:1, w:m.w * k, h:m.h * k}); }
@@ -1184,6 +1208,7 @@ function renderEditor(d) {
     + (s.layout === 'chart' ? '<button class="btn pri" data-act="dataStudio">Open Chart & Data Studio</button>' : '')
     + sel('image','Picture',[['','None'],...S.media.map(m => [m.id, m.name])],s.image)
     + '<div class="acts"><button class="btn sm" data-act="ssearch">Search internet images</button><button class="btn sm" data-act="sai">Generate AI image</button><button class="btn sm" data-act="supload">Upload picture</button></div>'
+    + (s.layout === 'mindmap' ? area('mindmapJson','Mind map (JSON)',JSON.stringify(s.mindmap||{},null,2)) : '')
     + (s.layout === 'columns' ? area('columnsJson','Columns (JSON)',JSON.stringify(s.columns||[],null,2)) : '')
     + (s.layout === 'table' ? '<button class="btn pri" data-act="dataStudio">Open Table & Data Studio</button>' : '')
     + sel('font','Slide font',['Bricolage Grotesque','Poppins','Georgia','Arial','DM Sans','Verdana'],s.font||'Bricolage Grotesque')
@@ -1195,6 +1220,7 @@ function edit(el) {
   const d = deck(editing), s = current(), k = el.dataset.f, v = el.value;
   if (k === 'deckTitle') d.title = v; else if (k === 'theme') d.theme = v;
   else if (k === 'bullets') s.bullets = v.split('\n').filter(x => x.trim()).slice(0, 8);
+  else if (k === 'mindmapJson') { try { const m=JSON.parse(v); if(!Array.isArray(m.branches)) return; s.mindmap={center:str(m.center,100),branches:m.branches.slice(0,6).map(b=>({label:str(b?.label,65),children:(Array.isArray(b?.children)?b.children:[]).slice(0,3).map(c=>str(c,75)).filter(Boolean)})).filter(b=>b.label)}; } catch {return;} }
   else if (k === 'columnsJson' || k === 'tableJson') { try { const obj=JSON.parse(v); if(k==='columnsJson' && Array.isArray(obj)) s.columns=obj.slice(0,3).map(c=>({heading:str(c.heading,80),text:str(c.text,350)})); else if(k==='tableJson' && Array.isArray(obj.headers) && Array.isArray(obj.rows)) s.table={headers:obj.headers.slice(0,5).map(x=>str(x,70)),rows:obj.rows.slice(0,7).filter(Array.isArray).map(r=>r.slice(0,5).map(x=>str(x,100)))}; else return; } catch { return; } }
   else if (k === 'value' || k === 'label') s.stat[k] = v;
   else if (k === 'chart') s.chart = v.split('\n').filter(x => x.trim()).slice(0, 8).map(l => { const i = l.lastIndexOf(':'); return {label:(i < 0 ? l : l.slice(0, i)).trim(), value:Math.max(0, parseFloat(l.slice(i + 1)) || 0)}; });
