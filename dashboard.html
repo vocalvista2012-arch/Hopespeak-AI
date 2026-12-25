@@ -1098,13 +1098,23 @@ async function exportPptx(d) {
     await loadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
     const P = new PptxGenJS(), T = THEMES[d.theme]; P.layout = 'LAYOUT_WIDE'; P.title = d.title; P.author = 'HopeSpark AI';
     for (const s of d.slides) {
-      const o = P.addSlide(), big = ['title','closing'].includes(s.layout) && !s.image, half = s.layout === 'image' || !!s.image, w = half ? 5.9 : 11.5; o.background = {color:T.bg};
-      const text = (v, x) => v && o.addText(v, {x:.9, w, color:T.tx, fontFace:'Arial', valign:'top', margin:0, fit:'shrink', ...x});
+      const o = P.addSlide(), big = ['title','closing'].includes(s.layout) && !s.image, half = !!s.image && !['chart','table','columns','mindmap'].includes(s.layout), w = half ? 5.9 : 11.5; o.background = {color:T.bg};
+      const text = (v, x) => v && o.addText(v, {x:.9, w, color:T.tx, fontFace:s.font || 'Arial', valign:'top', margin:0, fit:'shrink', ...x});
       text(s.title, big ? {y:2.2, h:1.7, fontSize:42, bold:true, valign:'bottom'} : s.layout === 'quote' ? {y:1.6, h:3, fontSize:32, valign:'middle'} : {y:.6, h:1.1, fontSize:30, bold:true});
       const sub = s.layout === 'stat' ? s.stat.label : s.subtitle;
       text(sub, {y:big ? 4.15 : s.layout === 'quote' ? 4.9 : s.layout === 'stat' ? 4.1 : 1.8, h:.8, fontSize:18, color:T.mu});
       if (s.layout === 'stat') text(s.stat.value, {y:2, h:1.8, fontSize:80, bold:true, color:T.ac});
       if (s.bullets.length && s.layout !== 'chart') text(s.bullets.map(b => ({text:b, options:{bullet:true, breakLine:true}})), {y:s.layout === 'stat' || big ? 5.1 : s.layout === 'quote' ? 5.8 : sub ? 2.7 : 2, h:s.layout === 'stat' || big ? 1.8 : s.layout === 'quote' ? 1.2 : 4, fontSize:19, paraSpaceAfter:9});
+      if (s.layout==='columns' && s.columns?.length) {
+        const count=s.columns.length, gap=.25, cw=(11.5-gap*(count-1))/count;
+        const top=s.subtitle?2.7:2.0;
+        s.columns.forEach((c,i)=>{
+          const x=.9+i*(cw+gap);
+          o.addShape(P.ShapeType.roundRect,{x,y:top,w:cw,h:3.6,fill:{color:T.bg},line:{color:T.ac,width:1.5}});
+          o.addText(c.heading,{x:x+.18,y:top+.2,w:cw-.36,h:.65,fontFace:s.font||'Arial',fontSize:22,bold:true,color:T.tx,fit:'shrink'});
+          o.addText(c.text,{x:x+.18,y:top+.95,w:cw-.36,h:2.4,fontFace:s.font||'Arial',fontSize:17,color:T.tx,fit:'shrink',valign:'top'});
+        });
+      }
       if (s.layout === 'chart' && s.chart.length) o.addChart(s.chartType==='pie'?P.ChartType.pie:s.chartType==='doughnut'?P.ChartType.doughnut:s.chartType==='line'?P.ChartType.line:P.ChartType.bar, [{name:s.title || 'Data', labels:s.chart.map(c => c.label), values:s.chart.map(c => c.value)}], {x:.9, y:2.4, w:11.5, h:4.4, barDir:s.chartType==='horizontal'?'bar':'col', chartColors:[T.ac,'38BDF8','F59E0B','34D399','F472B6','818CF8','FB7185','94A3B8'], catAxisLabelColor:T.tx, valAxisLabelColor:T.tx, showValue:true, dataLabelColor:T.tx, showLegend:['pie','doughnut'].includes(s.chartType)});
       if (s.layout==='mindmap') {
         const g=mindGeometry(s), colors=[T.ac,'38BDF8','F59E0B','34D399','F472B6','818CF8','FB7185'];
