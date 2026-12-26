@@ -406,8 +406,20 @@ html[data-appearance="light"] #hs-onboard .hs-kicker{color:#6541a8}
 </style>
 
 <style>
-#spark-live-agent{position:fixed;right:14px;bottom:14px;width:min(340px,calc(100vw - 28px));max-height:55vh;overflow:auto;z-index:9999;background:#182235;color:#f1f5f9;border:1px solid #475569;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0005;font:14px system-ui,sans-serif}
-#spark-live-agent .sla-head{display:flex;align-items:center;justify-content:space-between;gap:10px}#spark-live-agent .sla-status{margin:12px 0;color:#93c5fd}#spark-live-agent progress{width:100%;accent-color:#60a5fa}#spark-live-agent .sla-log{padding-left:22px;max-height:190px;overflow:auto}#spark-live-agent li{margin:6px 0;color:#dbeafe}
+#spark-live-agent{position:fixed;right:14px;top:80px;width:min(350px,calc(100vw - 28px));max-height:calc(100vh - 100px);overflow:auto;z-index:9999;background:#182235;color:#f1f5f9;border:1px solid #475569;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0005;font:14px system-ui,sans-serif}
+#spark-live-agent .sla-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#spark-live-agent .sla-head strong{font-size:19px}
+#spark-live-agent button{cursor:pointer;color:inherit;background:transparent;border:1px solid #64748b;border-radius:8px;padding:5px 9px}
+#spark-live-agent .sla-status{margin:14px 0 8px;color:#93c5fd}
+#spark-live-agent progress{width:100%;accent-color:#60a5fa;height:7px}
+#spark-live-agent .sla-log{list-style:none;padding:0;margin:12px 0 0;max-height:45vh;overflow:auto}
+#spark-live-agent .sla-log li{display:flex;gap:10px;align-items:flex-start;margin:0;padding:8px 0;color:#dbeafe;overflow-wrap:anywhere}
+#spark-live-agent .sla-mark{color:#86efac;flex:none}
+#spark-live-agent .sla-active{color:#60a5fa}
+#spark-live-agent .sla-active .sla-mark{color:#60a5fa;animation:slaPulse 1s ease-in-out infinite}
+#spark-live-agent .sla-meta{color:#a5b4cf;font-size:12px;margin-top:5px}
+@keyframes slaPulse{50%{opacity:.35;transform:scale(.85)}}
+@media(prefers-reduced-motion:reduce){#spark-live-agent *{animation:none!important}}
 </style>
 
 <style>
@@ -579,7 +591,12 @@ const str = (v, n) => typeof v === 'string' || typeof v === 'number' ? String(v)
 function normSlide(x) {
   x = x && typeof x === 'object' ? x : {};
   const s = {
-    id:uid(), layout:has(LAYOUTS, x.layout) ? x.layout : 'bullets', title:str(x.title, 240), subtitle:str(x.subtitle, 700),
+    id:uid(), style: {
+      background: /^#[0-9a-f]{6}$/i.test(x.style?.background || '') ? x.style.background : '',
+      text: /^#[0-9a-f]{6}$/i.test(x.style?.text || '') ? x.style.text : '',
+      accent: /^#[0-9a-f]{6}$/i.test(x.style?.accent || '') ? x.style.accent : '',
+      muted: /^#[0-9a-f]{6}$/i.test(x.style?.muted || '') ? x.style.muted : ''
+    }, layout:has(LAYOUTS, x.layout) ? x.layout : 'bullets', title:str(x.title, 240), subtitle:str(x.subtitle, 700),
     bullets:(Array.isArray(x.bullets) ? x.bullets : []).map(b => str(b, 400)).filter(Boolean).slice(0, 8),
     stat:{value:str(x.stat?.value, 24), label:str(x.stat?.label, 240)},
     chart:(Array.isArray(x.chart) ? x.chart : []).slice(0, 8).map(c => ({label:str(c?.label, 40), value:Math.max(0, Number(c?.value) || 0)})),
@@ -671,7 +688,9 @@ function sparkArt(s) {
   return `<svg class="spark-art" data-p="visual" viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;right:1.5%;bottom:3%;width:23%;height:41%;color:var(--sa);fill:var(--sa);opacity:.28;pointer-events:none">${SPARK_SHAPES[shape].svg}</svg>`;
 }
 function slideHTML(s, theme) {
-  const t = THEMES[theme] || THEMES.midnight, m = S.media.find(x => x.id === s.image);
+  const base = THEMES[theme] || THEMES.midnight, st = s.style || {};
+  const t = {...base, css:st.background || base.css, tx:st.text?.slice(1) || base.tx, ac:st.accent?.slice(1) || base.ac, mu:st.muted?.slice(1) || base.mu};
+  const m = S.media.find(x => x.id === s.image);
   const T = `<div class="s-t" data-p="title">${esc(s.title)}</div>`;
   const sub = s.subtitle ? `<div class="s-s" data-p="body">${esc(s.subtitle)}</div>` : '';
   const ul = s.bullets.length ? `<ul class="s-b" data-p="body">${s.bullets.map(b => `<li><span>${esc(b)}</span></li>`).join('')}</ul>` : '';
@@ -974,13 +993,23 @@ async function generate(prompt = '', supplied = null) {
     // Show the editor immediately and append each slide as it is prepared.
     const d = addDeck({...data, slides:[data.slides[0]]});
     const signal = genAbort?.signal;
+    document.getElementById('spark-live-agent')?.remove();
     const panel = document.createElement('aside');
     panel.id = 'spark-live-agent';
-    panel.setAttribute('aria-label','Spark Live Agent');
-    panel.innerHTML = `<div class="sla-head"><strong>✦ Spark Live Agent</strong><button class="btn sm" data-act="cancelGen">Stop</button></div><div class="sla-status" role="status">Preparing slides…</div><span class="spark-typing sla-typing" aria-label="AI is working"><i></i><i></i><i></i></span><progress max="${data.slides.length}" value="0"></progress><ol class="sla-log"></ol>`;
+    panel.setAttribute('aria-label','Spark Agent');
+    panel.innerHTML = `<div class="sla-head"><strong>✦ Spark Agent</strong><div><button type="button" class="sla-clear">Clear</button> <button type="button" class="sla-stop">Stop</button></div></div><p>Here I go! Let me get to work.</p><div class="sla-status" role="status" aria-live="polite">Preparing slides…</div><progress max="${data.slides.length}" value="0"></progress><div class="sla-meta">0 of ${data.slides.length} slides completed</div><ol class="sla-log" aria-label="Generation activity"></ol>`;
     document.body.appendChild(panel);
-    const log = (message) => { const li=document.createElement('li'); li.textContent=message; $('.sla-log',panel).appendChild(li); };
+    const list = $('.sla-log',panel);
     const status = message => { $('.sla-status',panel).textContent=message; };
+    const log = (message, active=false) => {
+      const li=document.createElement('li'), mark=document.createElement('span'), label=document.createElement('span');
+      mark.className='sla-mark'; mark.textContent=active?'✦':'✓'; label.textContent=message;
+      if(active) li.classList.add('sla-active');
+      li.append(mark,label); list.appendChild(li); list.scrollTop=list.scrollHeight; return li;
+    };
+    $('.sla-clear',panel).onclick=()=>{list.replaceChildren();};
+    const stop=$('.sla-stop',panel);
+    stop.onclick=()=>{if(!signal?.aborted){genAbort?.abort('user'); status('Stopping generation…');}};
     const refresh = () => { if(route()[0]==='edit' && route()[1]===d.id) render(); };
     go('edit/' + d.id);
     try {
@@ -988,10 +1017,16 @@ async function generate(prompt = '', supplied = null) {
         if(signal?.aborted) break;
         const raw=data.slides[i];
         status(`Creating slide ${i+1} of ${data.slides.length}…`);
+        const entry=log(`Creating slide ${i+1}: ${raw.title || 'Untitled'}`,true);
+        await new Promise(resolve=>setTimeout(resolve,60));
+        if(signal?.aborted) break;
         if(i>0) { d.slides.push(normSlide(raw)); touch(d); }
         const slide=d.slides[i];
         if(route()[0]==='edit' && route()[1]===d.id) { cur=i; refresh(); }
-        log(`Created slide ${i+1}: ${slide.title}`);
+        entry.classList.remove('sla-active');
+        entry.firstChild.textContent='✓';
+        entry.lastChild.textContent=`Created slide ${i+1}: ${slide.title}`;
+        list.scrollTop=list.scrollHeight;
         const query=raw.imageQuery || raw.title;
         if(p.imageMode!=='none' && !['chart','table','columns','mindmap'].includes(raw.layout) && query && (p.imageMode!=='auto' || raw.needsImage || ['image','title'].includes(raw.layout))) {
           status(`Finding image for slide ${i+1}…`);
@@ -1002,14 +1037,13 @@ async function generate(prompt = '', supplied = null) {
           } catch(e) { if(signal?.aborted) break; log(`Image unavailable on slide ${i+1}; keeping text layout.`); }
         }
         $('progress',panel).value=i+1;
+        $('.sla-meta',panel).textContent=`${i+1} of ${data.slides.length} slides completed`;
         // Yield to the browser so the new slide and progress are visible.
         await new Promise(resolve=>setTimeout(resolve,60));
       }
       status(signal?.aborted ? 'Generation stopped. Existing slides are saved.' : 'Presentation ready!');
-      $('.sla-typing',panel).hidden=true;
     } finally {
-      $('.sla-typing',panel).hidden=true;
-      const stop=$('[data-act="cancelGen"]',panel); stop.dataset.act=''; stop.textContent='Close'; stop.onclick=()=>panel.remove();
+      stop.textContent='Close'; stop.onclick=()=>panel.remove();
       save();
     }
     return;
@@ -1172,8 +1206,9 @@ async function exportPptx(d) {
   toast('Preparing PowerPoint file');
   try {
     await loadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
-    const P = new PptxGenJS(), T = THEMES[d.theme]; P.layout = 'LAYOUT_WIDE'; P.title = d.title; P.author = 'HopeSpark AI';
+    const P = new PptxGenJS(), base = THEMES[d.theme]; P.layout = 'LAYOUT_WIDE'; P.title = d.title; P.author = 'HopeSpark AI';
     for (const s of d.slides) {
+      const st=s.style||{}, T={...base,bg:st.background?.slice(1)||base.bg,tx:st.text?.slice(1)||base.tx,ac:st.accent?.slice(1)||base.ac,mu:st.muted?.slice(1)||base.mu};
       const o = P.addSlide(), big = ['title','closing'].includes(s.layout) && !s.image, half = !!s.image && !['chart','table','columns','mindmap'].includes(s.layout), w = half ? 5.9 : 11.5; o.background = {color:T.bg};
       const accentShape=sparkShape(s);
       if(accentShape!=='none') {
@@ -1698,7 +1733,11 @@ dsEl('apply').onclick=()=>{const v=dsSlide();dsTarget.layout=v.layout;dsTarget.i
  q('seQuick').onclick=e=>{if(e.target.tagName==='BUTTON'){q('seInput').value=e.target.textContent;q('seScope').value=e.target.textContent.includes('summary')?'all':'current';q('seInput').focus()}};
  q('seUndo').onclick=()=>{if(busy||!undo||editing!==undo.id)return;const d=deck(editing);if(!d||JSON.stringify(d.slides)!==undo.after){log('Slides changed since the AI edit; undo was not applied.');return;}d.slides=undo.slides;cur=Math.max(0,Math.min(cur,d.slides.length-1));undo=null;q('seUndo').disabled=true;touch(d);render();log('Last AI edit undone.')};
  async function send(){
-  const instruction=q('seInput').value.trim(),d=deck(editing),id=editing,idx=cur,scope=q('seScope').value;
+  const instruction=q('seInput').value.trim(),d=deck(editing),id=editing;
+  const match=instruction.match(/\b(?:slide\s*(\d+)|(?:first|second|third)\s+slide)\b/i);
+  const named=match ? (match[1] ? Number(match[1])-1 : /^first/i.test(match[0])?0:/^second/i.test(match[0])?1:2) : null;
+  const idx=named===null?cur:named, scope=/\b(all|every|entire|whole)\b/i.test(instruction)?'all':named!==null?'current':q('seScope').value;
+  if(d && (idx<0||idx>=d.slides.length)){log('That slide number does not exist.');return;}
   if(busy||!instruction||!d)return;
   busy=true;q('seSend').disabled=true;q('seUndo').disabled=true;q('seInput').value='';log(instruction,true);
   const pending=log('Spark is thinking ');pending.classList.add('sedots');for(let i=0;i<3;i++){const dot=document.createElement('i');dot.textContent='●';pending.append(dot)}
@@ -1711,7 +1750,7 @@ dsEl('apply').onclick=()=>{const v=dsSlide();dsTarget.layout=v.layout;dsTarget.i
    if(editing!==id||deck(id)!==d||q('editor').hidden)throw Error('Presentation changed; edit not applied.');
    if(JSON.stringify(d.slides)!==JSON.stringify(before))throw Error('Slides changed while AI was working. Please try again.');
    const next=structuredClone(before),seen=new Set();
-   for(const item of data.edits){const i=item.index;if(!Number.isInteger(i)||i<0||i>=next.length||seen.has(i)||(scope==='current'&&i!==idx)||!item.slide||typeof item.slide!=='object')continue;seen.add(i);const old=next[i],n=normSlide({...old,...item.slide,image:old.image});n.id=old.id;next[i]=n;}
+   for(const item of data.edits){const i=item.index;if(!Number.isInteger(i)||i<0||i>=next.length||seen.has(i)||(scope==='current'&&i!==idx)||!item.slide||typeof item.slide!=='object')continue;seen.add(i);const old=next[i],n=normSlide({...old,...item.slide,style:{...old.style,...item.slide.style},anim:{...old.anim,...item.slide.anim},image:old.image});n.id=old.id;next[i]=n;}
    if(!seen.size)throw Error('No valid slide edits returned.');
    d.slides=next;undo={id,slides:before,after:JSON.stringify(next)};touch(d);render();pending.remove();log(data.message||'Your slides have been updated.');
   }catch(e){pending.remove();log('Could not apply edit: '+e.message)}
