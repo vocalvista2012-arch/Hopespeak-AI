@@ -793,11 +793,11 @@ function chatComposer(initial = '', inline = null) {
     <div class="hs-chat-history" id="hs-chat-history" aria-live="polite"></div>
     <div class="hs-chat-compose hs-enhance-compose"><textarea name="prompt" required minlength="3" maxlength="4000" rows="4" placeholder="Ask HopeSpark to create a presentation…">${esc(initial)}</textarea><button class="btn hs-enhance-btn" type="button" id="enhance-prompt" title="Enhance Prompt" aria-label="Enhance Prompt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/></svg><span>Enhance Prompt</span></button><button class="btn pri" type="submit" aria-label="Send prompt">↑</button></div><p id="enhance-status" class="mu" role="status" aria-live="polite" style="font-size:12px;min-height:1em"></p>
     <p class="mu" style="font-size:12px">Enter to send · Shift + Enter for a new line</p>
-    <details style="margin-top:12px"><summary>Presentation settings</summary>
+    <div hidden><details style="margin-top:12px"><summary>Presentation settings</summary>
     <label class="fld"><span>Image source</span><select class="in" name="imageMode"><option value="auto">Auto select</option><option value="internet">Images from internet</option><option value="ai">AI generated images</option><option value="none">No images</option></select></label>
     <fieldset class="ths"><legend>Theme</legend>${Object.entries(THEMES).map(([k,x])=>`<label><input type="radio" name="theme" value="${k}"${k===S.settings.theme?' checked':''}><span style="background:${x.css};color:#${x.tx}">${x.name}</span></label>`).join('')}</fieldset>
     <div class="two"><label class="fld"><span>Slides</span><input class="in" name="slides" type="number" min="3" max="10" value="8" required></label><label class="fld"><span>Tone</span><select class="in" name="tone">${opts(TONES,S.settings.tone)}</select></label></div>
-    <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS,S.settings.lang)}</select></label></details>
+    <label class="fld"><span>Language</span><select class="in" name="language">${opts(LANGS,S.settings.lang)}</select></label></details></div>
     <div class="dfoot"><button type="button" class="btn" id="chat-cancel">Cancel</button></div></form>`;
   const f = $('#hs-chat-form',d), input = $('textarea',f);
   if (inline) {
@@ -970,13 +970,56 @@ function chatComposer(initial = '', inline = null) {
   f.onsubmit=e=>{e.preventDefault();if(input.value.trim().length<3)return;result=new FormData(f);d.close();};
   return new Promise(resolve=>{d.onclose=()=>resolve(result);d.showModal();input.focus();});
 }
+
+// Spark Generation Wizard: selections are applied only after confirmation.
+async function sparkWizard(form) {
+  const d = document.createElement('dialog');
+  d.className = 'hs-generation-wizard';
+  d.style.cssText = 'width:min(540px,92vw);max-height:85vh;overflow:auto;border:1px solid #8064b8;border-radius:20px;padding:24px;background:#171323;color:#f5efff;box-shadow:0 18px 70px #0008';
+  const themes = Object.entries(THEMES).map(([k,v])=>[k,v.name]);
+  const styles = ['Auto','Realistic','Cartoon','Anime','3D Render','Watercolor','Pencil Sketch','Vector','Digital Art','Isometric','Oil Painting','Flat Design'];
+  const fonts = ['Auto','Poppins','Arial','Inter','Roboto','Montserrat','Georgia'];
+  const vals = [form.get('theme') || S.settings.theme, 'Auto', form.get('imageMode') || 'auto', 'Auto'];
+  const titles = ['Choose your theme','Choose image style','Choose image source','Choose font'];
+  const choices = [themes,styles.map(x=>[x,x]),[['auto','Let AI decide'],['ai','AI generated'],['internet','Internet images'],['none','No images']],fonts.map(x=>[x,x])];
+  let step=0;
+  document.body.append(d);
+  return new Promise(resolve=>{
+    const finish = value => { d.close(); d.remove(); resolve(value); };
+    const render = ()=>{
+      d.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><strong style="color:#c4a5ff">✦ Spark Generation Wizard</strong><button type="button" data-act="close" aria-label="Close">×</button></div>
+      <p style="color:#b8accd">Step ${step+1} of 4</p><div style="height:5px;background:#332b43;border-radius:9px"><div style="height:5px;background:#a879ff;width:${(step+1)*25}%;border-radius:9px"></div></div>
+      <h2>${titles[step]}</h2><div data-choices style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px"></div>
+      <div style="display:flex;justify-content:space-between;margin-top:20px"><button type="button" data-act="back" ${step===0?'disabled':''}>Back</button><button type="button" data-act="next">${step===3?'Generate presentation':'Next →'}</button></div>`;
+      const area=d.querySelector('[data-choices]');
+      for(const [v,label] of choices[step]){
+        const btn=document.createElement('button'); btn.type='button'; btn.textContent=label;
+        btn.style.cssText='padding:13px 8px;border-radius:10px;cursor:pointer;color:inherit;background:#292237;border:1px solid '+(vals[step]===v?'#b88cff':'#514660');
+        btn.setAttribute('aria-pressed',String(vals[step]===v));
+        btn.onclick=()=>{vals[step]=v;render();};area.append(btn);
+      }
+      d.querySelector('[data-act=close]').onclick=()=>finish(null);
+      d.querySelector('[data-act=back]').onclick=()=>{if(step>0){step--;render();}};
+      d.querySelector('[data-act=next]').onclick=()=>{
+        if(step<3){step++;render();return;}
+        form.set('theme',vals[0]);form.set('imageMode',vals[2]);
+        form.set('imageStyle',vals[1]);form.set('fontChoice',vals[3]);finish(form);
+      };
+    };
+    d.addEventListener('cancel',e=>{e.preventDefault();finish(null);},{once:true});
+    render();d.showModal();
+  });
+}
 async function generate(prompt = '', supplied = null) {
   const f = supplied || await chatComposer(prompt);
   if (!f) return;
-  const p = {prompt:f.get('prompt').trim(), slides:Math.min(10, Math.max(3, Math.floor(Number(f.get('slides')) || 8))), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
+  const chosen = await sparkWizard(f);
+  if (!chosen) return;
+  const style = f.get('imageStyle'), fontChoice = f.get('fontChoice');
+  const p = {prompt:f.get('prompt').trim() + (style && style !== 'Auto' ? '\\nImage style: ' + style + '.' : ''), slides:Math.min(10, Math.max(3, Math.floor(Number(f.get('slides')) || 8))), theme:f.get('theme'), tone:f.get('tone'), language:f.get('language'), imageMode:f.get('imageMode') || 'auto'};
   let data;
   $('#busy').hidden = false;
-  try { data = {...await callAI(p), theme:p.theme}; }
+  try { data = {...await callAI(p), theme:p.theme}; if (fontChoice && fontChoice !== 'Auto' && Array.isArray(data.slides)) data.slides.forEach(slide => {slide.font = fontChoice;}); }
   catch (e) {
     $('#busy').hidden = true;
     if (genAbort?.signal.aborted && genAbort.signal.reason === 'user') return;
