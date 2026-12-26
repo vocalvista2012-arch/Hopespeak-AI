@@ -1760,5 +1760,47 @@ dsEl('apply').onclick=()=>{const v=dsSlide();dsTarget.layout=v.layout;dsTarget.i
 })();
 </script>
 
+<!-- Spark Image Studio -->
+<style>
+#sparkStudioOpen{position:sticky;top:0;z-index:2;width:100%;margin:0 0 14px;justify-content:center;background:#38256a;color:white;border:1px solid #8465d9}
+#sparkStudio{position:fixed;right:16px;top:75px;z-index:85;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 95px);overflow:auto;background:#17152c;color:#f3efff;border:1px solid #695397;border-radius:18px;padding:18px;box-shadow:0 18px 65px #0008;font:14px/1.4 system-ui,sans-serif}
+#sparkStudio[hidden],#sparkStudioOpen[hidden]{display:none!important}
+#sparkStudio .ss-head{display:flex;align-items:center;justify-content:space-between;gap:10px}#sparkStudio h2{margin:0;font-size:21px;color:#fff}#sparkStudio p{color:#c5badf;margin:6px 0 14px}#sparkStudio button{font:inherit;color:inherit;cursor:pointer;border:1px solid #51466c;border-radius:12px;background:#24203d;padding:12px}#sparkStudio button:hover{background:#38295c}#sparkStudio .ss-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#sparkStudio .ss-grid button{min-height:72px;text-align:left}#sparkStudio .ss-icon{display:block;font-size:23px;color:#bb9bff}#sparkStudio .ss-lib{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#sparkStudio .ss-lib img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px}#sparkStudio .ss-lib button{padding:5px;overflow:hidden;font-size:11px}#sparkStudio small{color:#c5badf}#sparkStudio input{width:100%;padding:10px;border:1px solid #695397;border-radius:8px;background:#100e20;color:white;box-sizing:border-box}
+</style>
+<aside id="sparkStudio" hidden aria-label="Spark Image Studio">
+ <div class="ss-head"><h2>✦ Spark Image Studio</h2><button id="ssClose" aria-label="Close">×</button></div>
+ <p id="ssSub">Add a visual to the current slide.</p>
+ <div class="ss-grid" id="ssTools">
+ <button data-ss="library"><span class="ss-icon">▧</span>Media library</button>
+ <button data-ss="upload"><span class="ss-icon">↑</span>Upload image</button>
+ <button data-ss="search"><span class="ss-icon">⌕</span>Web image search</button>
+ <button data-ss="ai"><span class="ss-icon">✦</span>AI image</button>
+ <button data-ss="url"><span class="ss-icon">↗</span>Image URL</button>
+ <button data-ss="remove"><span class="ss-icon">−</span>Remove image</button>
+ </div><div id="ssBody"></div><p id="ssStatus" role="status"></p>
+</aside>
+<script>
+(()=>{
+ const q=id=>document.getElementById(id), panel=q('sparkStudio');
+ const open=document.createElement('button');open.id='sparkStudioOpen';open.className='btn';open.textContent='✦ Spark Image Studio';open.hidden=true;q('insp').prepend(open);
+ const close=()=>{panel.hidden=true;open.setAttribute('aria-expanded','false')};
+ open.setAttribute('aria-expanded','false');open.onclick=()=>{if(!panel.hidden)return close();panel.hidden=false;open.setAttribute('aria-expanded','true');q('ssBody').replaceChildren();q('ssStatus').textContent='';q('ssSub').textContent='Add a visual to slide '+(cur+1)+'.';};q('ssClose').onclick=close;
+ new MutationObserver(()=>{open.hidden=q('editor').hidden;if(open.hidden)close();}).observe(q('editor'),{attributes:true,attributeFilter:['hidden']});
+ const orig=renderEditor;renderEditor=function(d){const r=orig(d);q('insp').prepend(open);open.hidden=false;return r};
+ const apply=(d,s,m)=>{if(deck(d.id)!==d||!d.slides.includes(s))throw Error('Slide is no longer available');s.image=m?.id||'';if(m&&!['image','title','closing','bullets','quote'].includes(s.layout))s.layout='image';touch(d);render();close();toast(m?'Image added to slide':'Image removed');};
+ q('ssTools').addEventListener('click',async e=>{const b=e.target.closest('[data-ss]');if(!b)return;const d=deck(editing);if(!d||q('editor').hidden)return;const s=current(), action=b.dataset.ss, body=q('ssBody'), status=q('ssStatus');body.replaceChildren();status.textContent='';
+ try{
+ if(action==='library'){const list=document.createElement('div');list.className='ss-lib';body.append(list);if(!S.media.length){status.textContent='No saved images yet. Upload or generate one first.';return;}for(const m of S.media){const btn=document.createElement('button'),img=document.createElement('img');img.src=m.src;img.alt=m.name;btn.append(img,document.createTextNode(m.name));btn.onclick=()=>{try{apply(d,s,m)}catch(e){status.textContent=e.message}};list.append(btn);}return;}
+ if(action==='remove'){apply(d,s,null);return;}
+ if(action==='upload'){const [m]=await upload();if(m)apply(d,s,m);return;}
+ const f=await ask({title:action==='ai'?'Generate AI image':action==='url'?'Insert image URL':'Search internet images',body:field(action==='url'?'HTTPS image URL':'Describe the image','q',action==='url'?'':s.imageQuery||s.title),ok:action==='ai'?'Generate':'Add'});if(!f)return;const query=String(f.get('q')||'').trim();if(!query)return;
+ status.textContent='Working…';b.disabled=true;let m;
+ if(action==='ai')m=await aiPicture(query);else if(action==='search')m=await commonsPicture(query);else {const u=new URL(query);if(u.protocol!=='https:')throw Error('Use an HTTPS image URL');const r=await fetch(u.href,{mode:'cors'});if(!r.ok)throw Error('Image download failed');const blob=await r.blob();m=await addImage(new File([blob],'Web image',{type:blob.type}));m.source=u.href;save();}
+ if(!m)throw Error('No image found. Try a shorter search.');if(action!=='url')s.imageQuery=query;apply(d,s,m);
+ }catch(e){status.textContent=e.message||'Image operation failed';}finally{b.disabled=false;}
+ });
+})();
+</script>
+
 </body>
 </html>
